@@ -1,6 +1,7 @@
 package com.flint.skintool;
 
 import com.flint.skinmaker.Recipe;
+import com.flint.skinmaker.ImageRecipe;
 import com.flint.skinmaker.SkinGen;
 
 import javax.imageio.ImageIO;
@@ -64,10 +65,16 @@ public class App extends JFrame {
         title.setForeground(Theme.TEXT);
         title.setFont(Theme.bold(19));
         head.add(title, BorderLayout.WEST);
+        JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        headRight.setOpaque(false);
         JLabel sub = new JLabel("拖动旋转 · 滚轮缩放 · 双击回正");
         sub.setForeground(Theme.DIM);
         sub.setFont(Theme.ui(11));
-        head.add(sub, BorderLayout.EAST);
+        headRight.add(sub);
+        Ui.Flat bTut = new Ui.Flat("教程", false);
+        bTut.addActionListener(e -> new Tutorial(App.this).setVisible(true));
+        headRight.add(bTut);
+        head.add(headRight, BorderLayout.EAST);
         root.add(head, BorderLayout.NORTH);
 
         canvas = new SkinCanvas();
@@ -95,7 +102,7 @@ public class App extends JFrame {
         bottom.setBackground(Theme.BG);
         bottom.setBorder(new EmptyBorder(6, 12, 8, 12));
 
-        JPanel btns = new JPanel(new GridLayout(1, 5, 8, 0));
+        JPanel btns = new JPanel(new GridLayout(1, 6, 8, 0));
         btns.setOpaque(false);
 
         bRegen = new Ui.Flat("重新生成", true);
@@ -117,10 +124,13 @@ public class App extends JFrame {
         bSave.addActionListener(e -> exportPng());
         Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
         bLoad.addActionListener(e -> importPng());
+        Ui.Flat bImg = new Ui.Flat("图片生成", false);
+        bImg.addActionListener(e -> imageGenerate());
 
         btns.add(bRegen);
         btns.add(bRand);
         btns.add(bEdit);
+        btns.add(bImg);
         btns.add(bSave);
         btns.add(bLoad);
         bottom.add(btns, BorderLayout.CENTER);
@@ -425,6 +435,37 @@ public class App extends JFrame {
             updateState();
             saveState();
             setStatus("已保存改动 · 参数已锁定");
+        }
+    }
+
+    /** 选一张图片，按它的纵向配色（发/脸/上衣/裤/鞋）生成一套皮肤 */
+    private void imageGenerate() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("选一张图片，按它的配色生成皮肤");
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            BufferedImage img = ImageIO.read(fc.getSelectedFile());
+            if (img == null) {
+                JOptionPane.showMessageDialog(this, "这张图读不出来");
+                return;
+            }
+            int[] px = new int[img.getWidth() * img.getHeight()];
+            img.getRGB(0, 0, img.getWidth(), img.getHeight(), px, 0, img.getWidth());
+            int n = ImageRecipe.apply(recipe, px, img.getWidth(), img.getHeight());
+            if (n < 2) {
+                JOptionPane.showMessageDialog(this, "这张图取不到可用的颜色，换一张试试");
+                return;
+            }
+            locked = false;
+            dirty = false;
+            skin = SkinGen.build(recipe);
+            canvas.setSkin(skin, recipe.model);
+            rebuildParams();
+            updateState();
+            saveState();
+            setStatus("已按图片配色生成 · 取到 " + n + " 个颜色");
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "读取失败：" + ex.getMessage());
         }
     }
 
