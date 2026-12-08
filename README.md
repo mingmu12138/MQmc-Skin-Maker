@@ -62,6 +62,17 @@ javac -encoding UTF-8 -d build/classes (Get-ChildItem -Recurse src\*.java).FullN
 java -cp build/classes com.flint.skintool.Main
 ```
 
+## 安卓版
+
+安卓工程在 `android/`，和桌面版共用 `skinmaker` 那一套纯 Java 代码。
+
+```
+cd android
+bash build_apk.sh          # 需要 JDK 17 与 Android SDK build-tools
+```
+
+生成的 APK 在 `android/` 目录下，包名 `com.flint.skinmaker`。
+
 ## 自己打包 exe
 
 需要 JDK 17（自带 jpackage）。
@@ -74,7 +85,7 @@ javac -encoding UTF-8 -d build/classes (Get-ChildItem -Recurse src\*.java).FullN
 jar cfe build/app/mcskin.jar com.flint.skintool.Main -C build/classes .
 
 # 3. 出 exe（app-image 形式，自带 runtime）
-jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.0.0 ^
+jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.2 ^
   --input build/app --main-jar mcskin.jar --main-class com.flint.skintool.Main ^
   --icon icon.ico --dest dist
 ```
@@ -126,6 +137,7 @@ src/com/flint/skintool/    桌面界面
   HeadIcon.java            只画头部（本体 + 帽层）的 3D 渲染，输出图标源图
 icon.ico                   exe 图标（16 / 24 / 32 / 48 / 64 / 128 / 256 七种尺寸）
 icon_source.png            图标源图 1024×1024，透明底，由 HeadIcon 生成
+android/                   安卓工程（Activity + 自绘控件，与桌面版共用 skinmaker）
 src/com/flint/skintool/icon{16,32,48,64,256}.png  窗口图标资源，打进 jar
 ```
 
