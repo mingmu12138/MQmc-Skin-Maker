@@ -20,6 +20,8 @@ public class Recipe {
     public int hatColor = 0xFFC9CED6;
     /** 是否生成第二层外壳（外套 / 袖子 / 裤脚 / 头发 / 帽子） */
     public boolean outer = true;
+    /** ≥0 时直接用 Art 里的手绘贴图，不走参数生成 */
+    public int handPreset = -1;
 
     public Recipe copy() {
         Recipe r = new Recipe();
@@ -40,6 +42,7 @@ public class Recipe {
         r.hat = hat;
         r.hatColor = hatColor;
         r.outer = outer;
+        r.handPreset = handPreset;
         return r;
     }
 
@@ -117,6 +120,7 @@ public class Recipe {
     }
 
     public void applyPreset(int idx) {
+        handPreset = idx;
         switch (idx) {
             case 0: // 白蓝科技
                 topStyle = "mecha"; topColor = 0xFFE8EEF6; accent = 0xFF2F7BC4;
@@ -167,6 +171,93 @@ public class Recipe {
                 break;
         }
     }
+
+
+    // ---------------- 随机 ----------------
+
+    /** 成套的配色：先定一个主色，其余颜色都由它推出来，不会出现互相对撞的搭配 */
+    public void randomize(java.util.Random r) {
+        model = r.nextInt(4) == 0 ? "alex" : "steve";
+        skinTone = SKIN_TONES[r.nextInt(3)];
+
+        // 发型：莫西干只偶尔出现
+        int hs = r.nextInt(100);
+        hairStyle = hs < 10 ? "mohawk" : HAIR_STYLES[1 + r.nextInt(HAIR_STYLES.length - 1)][1];
+        boolean fantasyHair = r.nextInt(100) < 18;
+        hairColor = fantasyHair ? HAIR_FANCY[r.nextInt(HAIR_FANCY.length)]
+                : HAIR_NATURAL[r.nextInt(HAIR_NATURAL.length)];
+
+        eyeColor = EYE_COLORS[r.nextInt(EYE_COLORS.length)];
+        eyeStyle = EYE_STYLES[r.nextInt(EYE_STYLES.length)][1];
+        faceExtra = r.nextInt(100) < 22 ? FACE_EXTRAS[1 + r.nextInt(FACE_EXTRAS.length - 1)][1] : "none";
+
+        // 服装套装：上衣 / 裤子 / 鞋从同一套里出，风格不打架
+        String[] outfit = OUTFITS[r.nextInt(OUTFITS.length)];
+        topStyle = outfit[0];
+        pantsStyle = outfit[1];
+        shoeStyle = outfit[2];
+
+        if (r.nextInt(100) < 26) {
+            // 素色系：白 / 灰 / 黑打底，点缀色跳出来
+            int[] neutrals = {0xFFF2F4F7, 0xFFE4E7EC, 0xFFC8CDD6, 0xFF9AA3AE, 0xFF2B3038, 0xFF1A1F26};
+            topColor = neutrals[r.nextInt(neutrals.length)];
+            pantsColor = darken(r, topColor, 0.35f + r.nextFloat() * 0.3f);
+            shoeColor = luma(topColor) > 0.6f ? 0xFF1B1F26 : 0xFFE8EAED;
+            accent = hsl(r.nextInt(360), 0.65f, 0.48f);
+        } else {
+            int h = r.nextInt(360);
+            float s = 0.22f + r.nextFloat() * 0.3f;
+            topColor = hsl(h, s, 0.58f + r.nextFloat() * 0.24f);
+            accent = r.nextBoolean()
+                    ? hsl(h, 0.7f, 0.42f)
+                    : hsl((h + 165 + r.nextInt(40)) % 360, 0.62f, 0.45f);
+            pantsColor = hsl(h, 0.18f + r.nextFloat() * 0.14f, 0.20f + r.nextFloat() * 0.14f);
+            shoeColor = hsl(h, 0.10f, 0.14f + r.nextFloat() * 0.12f);
+        }
+
+        int hp = r.nextInt(100);
+        hat = hp < 45 ? "none" : HATS[1 + r.nextInt(HATS.length - 1)][1];
+        hatColor = r.nextBoolean() ? topColor : accent;
+        outer = r.nextInt(100) < 55;
+    }
+
+    // ---------------- 颜色工具 ----------------
+
+    static int hsl(int h, float s, float v) {
+        return 0xFF000000 | SkinGen.fromHsv(h / 360f, s, v, 255) & 0xFFFFFF;
+    }
+
+    static float luma(int c) {
+        return (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 2550f;
+    }
+
+    static int darken(java.util.Random r, int c, float k) {
+        float[] hsv = SkinGen.toHsv(c);
+        return hsl((int) (hsv[0] * 360), hsv[1] * 0.7f, Math.max(0.10f, hsv[2] * k));
+    }
+
+    /** 自然的发色 */
+    public static final int[] HAIR_NATURAL = {
+            0xFF241C1A, 0xFF2E2420, 0xFF4A3227, 0xFF63422E, 0xFF8A6440,
+            0xFFC79A4E, 0xFFA87B4A, 0xFF7A2E22, 0xFF5A5A5F, 0xFFC9CED6};
+
+    /** 偶尔来一点彩发 */
+    public static final int[] HAIR_FANCY = {
+            0xFF2E5A8A, 0xFF5B3E7A, 0xFFC97A9B, 0xFF7FD1C0, 0xFFC9C9CF, 0xFFB85C5C};
+
+    /** 上衣 / 裤子 / 鞋 一起选的套装，避免 T 恤配西裤那种别扭组合 */
+    public static final String[][] OUTFITS = {
+            {"tee", "long", "sneaker"},
+            {"tee", "short", "sneaker"},
+            {"hoodie", "long", "sneaker"},
+            {"shirt", "long", "sneaker"},
+            {"jacket", "long", "boot"},
+            {"stripe", "long", "sneaker"},
+            {"plaid", "long", "sneaker"},
+            {"camo", "cargo", "boot"},
+            {"space", "long", "sneaker"},
+            {"mecha", "long", "boot"},
+    };
 
     // ---------------- 工具 ----------------
     public static int indexOf(String[][] table, String id) {

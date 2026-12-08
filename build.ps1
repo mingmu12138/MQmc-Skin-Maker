@@ -5,7 +5,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
 $jdk = $env:JAVA_HOME
-if (-not $jdk) { $jdk = 'C:\Program Files\Java\jdk-17' }
+if (-not $jdk) { $jdk = 'C:\Users\1\jdk17' }
 $javac = Join-Path $jdk 'bin\javac.exe'
 $jar = Join-Path $jdk 'bin\jar.exe'
 $jpackage = Join-Path $jdk 'bin\jpackage.exe'
@@ -21,9 +21,10 @@ New-Item -ItemType Directory -Force -Path build\classes, build\app | Out-Null
 Copy-Item "src\com\flint\skintool\icon*.png" -Destination build\classes
 & $jar cfe "build\app\mcskin.jar" com.flint.skintool.Main -C build\classes .
 
-& $jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.0.0 `
+& $jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.2 `
     --vendor "布鲁托是小馋猫" --copyright "布鲁托是小馋猫" `
     --icon "$root\icon.ico" --input build\app --main-jar mcskin.jar `
     --main-class com.flint.skintool.Main --java-options "-Xmx512m" --dest "$root\dist"
 
 Write-Host "完成：dist\MQmc皮肤制作器\MQmc皮肤制作器.exe"
+

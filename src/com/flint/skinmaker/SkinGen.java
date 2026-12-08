@@ -387,42 +387,50 @@ public final class SkinGen {
 
     void face(int[] rect) {
         int x = rect[0], y = rect[1];
-        int pupil = r.eyeColor;
-        int white = mix(pupil, 0xFFFFFFFF, 0.55f);
-        int brow = "bald".equals(r.hairStyle) ? shade(skin, 0.82f) : shade(hair, 0.95f);
+        int pupil = mix(r.eyeColor, 0xFF000000, 0.35f);
+        int white = mix(r.eyeColor, 0xFFFFFFFF, 0.72f);
+        int brow = "bald".equals(r.hairStyle) ? shade(skin, 0.80f) : shade(hair, 0.92f);
         String style = r.eyeStyle;
 
+        // 眼窝阴影
+        for (int i : new int[]{1, 2, 5, 6}) put(x + i, y + 3, shade(skin, 0.88f));
+
         if ("sleepy".equals(style)) {
-            for (int i : new int[]{1, 2, 5, 6}) put(x + i, y + 4, shade(pupil, 0.9f));
+            for (int i : new int[]{1, 2, 5, 6}) put(x + i, y + 4, pupil);
         } else if ("big".equals(style)) {
             for (int i : new int[]{1, 2, 5, 6}) {
-                int c = (i == 1 || i == 6) ? white : pupil;
-                put(x + i, y + 3, c);
-                put(x + i, y + 4, c);
+                put(x + i, y + 4, (i == 1 || i == 6) ? white : pupil);
+                put(x + i, y + 5, (i == 1 || i == 6) ? shade(white, 0.8f) : pupil);
             }
-            put(x + 2, y + 3, shade(pupil, 1.9f));
-            put(x + 5, y + 3, shade(pupil, 1.9f));
+            put(x + 2, y + 4, shade(pupil, 2.0f));
+            put(x + 5, y + 4, shade(pupil, 2.0f));
         } else {
             for (int i : new int[]{1, 2, 5, 6}) {
-                int c = (i == 1 || i == 6) ? white : pupil;
-                put(x + i, y + 3, c);
-                put(x + i, y + 4, c);
+                put(x + i, y + 4, (i == 1 || i == 6) ? white : pupil);
             }
+            put(x + 2, y + 4, shade(pupil, 1.7f));
+            put(x + 5, y + 4, shade(pupil, 1.7f));
         }
 
-        put(x + 1, y + 2, brow);
-        put(x + 2, y + 2, brow);
-        put(x + 5, y + 2, brow);
-        put(x + 6, y + 2, brow);
+        // 眉毛
+        put(x + 1, y + 3, brow);
+        put(x + 2, y + 3, brow);
+        put(x + 5, y + 3, brow);
+        put(x + 6, y + 3, brow);
 
-        put(x + 3, y + 5, shade(skin, 0.94f));
-        put(x + 4, y + 5, shade(skin, 0.94f));
+        // 鼻子只留一点阴影，嘴一小条
+        put(x + 3, y + 6, shade(skin, 0.86f));
+        put(x + 4, y + 6, shade(skin, 0.86f));
+        put(x + 3, y + 7, shade(skin, 0.92f));
+        put(x + 4, y + 7, shade(skin, 0.92f));
 
-        put(x + 3, y + 6, shade(skin, 0.68f));
-        put(x + 4, y + 6, shade(skin, 0.68f));
-
-        // 正面最底一行压成颈部阴影，别看着像伸出来的脖子
-        for (int i = 1; i <= 6; i++) put(x + i, y + 7, shade(skin, 0.72f));
+        // 下半张脸收一点阴影，别看着像一张纸
+        for (int i = 1; i <= 6; i++) put(x + i, y + 7, shade(skin, 0.78f));
+        put(x + 2, y + 7, shade(skin, 0.70f));
+        put(x + 5, y + 7, shade(skin, 0.70f));
+        // 嘴
+        put(x + 3, y + 7, mix(shade(skin, 0.55f), 0xFF8E3B3B, 0.45f));
+        put(x + 4, y + 7, mix(shade(skin, 0.55f), 0xFF8E3B3B, 0.45f));
     }
 
     void faceExtra(int[] rect) {
@@ -505,6 +513,10 @@ public final class SkinGen {
         }
 
         int[] fr = f[FRONT];
+        if (!"mohawk".equals(style) && !"bald".equals(style)) {
+            fillRect(new int[]{fr[0], fr[1], 1, Math.min(fr[3], frontRows + 2)}, hc, 0.07f, 0.01f);
+            fillRect(new int[]{fr[0] + fr[2] - 1, fr[1], 1, Math.min(fr[3], frontRows + 2)}, hc, 0.07f, 0.01f);
+        }
         if ("mohawk".equals(style)) {
             fillRect(new int[]{fr[0] + 3, fr[1], 2, frontRows}, hc, 0.06f, 0.02f);
         } else if ("bangs".equals(style) || "middle".equals(style)) {
@@ -683,6 +695,15 @@ public final class SkinGen {
 
     // ---------------------------------------------------------------- 组装
     public static int[] build(Recipe recipe) {
+        if (recipe.handPreset >= 0) {
+            int[] art = Art.build(recipe.handPreset);
+            if (art != null) {
+                int[] out = new int[N * N];
+                for (int i = 0; i < out.length; i++)
+                    out[i] = art[i] == 0 ? 0 : (0xFF000000 | art[i]);
+                return out;
+            }
+        }
         int[] pixels = new int[N * N];
         SkinGen p = new SkinGen(recipe);
         p.legs();

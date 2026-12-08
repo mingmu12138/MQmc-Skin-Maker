@@ -1,0 +1,161 @@
+package com.flint.skintool;
+
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import java.awt.*;
+
+/** 使用教程窗口：分节卡片，可滚动 */
+public final class Tutorial extends JDialog {
+
+    private static final String[][] SECTIONS = {
+            {"1", "三步出一套皮肤",
+                    "右侧先选体型：粗壮是 4 格手臂（Steve），纤细是 3 格手臂（Alex）。\n"
+                    + "往下挑肤色、发型、发色、眼睛、脸饰、上衣、裤子、鞋、帽子，共 17 项。\n"
+                    + "左侧 3D 预览跟着变，边调边看，不用点确认。"},
+            {"2", "参数面板怎么用",
+                    "每改一项立刻重画。8 套预设（白蓝科技、暗夜刺客、森林游侠、赛博粉、校园、沙漠旅人、侦探、机甲驾驶员）一键套用。\n"
+                    + "「随机」把参数整体打乱，用来找灵感；不满意就再点一次。\n"
+                    + "「加第二层」开关控制外套、袖口、裤脚、肩甲这些外层要不要一起生成。"},
+            {"3", "3D 预览的操作",
+                    "鼠标拖动旋转，滚轮缩放，双击回正。\n"
+                    + "默认镜头是游戏里的略俯视角度，看到的比例和进游戏一致。\n"
+                    + "第二层按 0.45 向外扩，就是游戏里衣服厚边的厚度。"},
+            {"4", "像素编辑",
+                    "点「像素编辑」进 64×64 画板。工具：画笔、填充、橡皮、取色，可撤销重做。\n"
+                    + "12 个 UV 区域常驻描边：蓝线是第一层，橙线是第二层；点下面部件名直接放大到那一块。\n"
+                    + "不透明度五档：0 / 25 / 50 / 75 / 100%，半透明笔落在第二层才能出透明效果。"},
+            {"5", "只改一块、换衣服",
+                    "画板上的范围锁定：全部 / 头 / 上身 / 手臂 / 腿。选中后只有该范围能落笔，其余区域压暗拦掉。\n"
+                    + "「换衣服」可以从另一张皮肤整块搬过来：换头 / 换上衣 / 换裤子 / 换胳膊，并可选两层一起、只第一层、只第二层。\n"
+                    + "贴错了点「撤销」；选过范围时还能把那块直接脱掉。"},
+            {"6", "导入与锁定",
+                    "点「导入皮肤」选一张 64×64 PNG，导入后参数面板变灰锁住，防止手一滑把画好的覆盖掉。\n"
+                    + "想回到参数生成，点「重新生成（已锁）」，它按当前参数重做并解锁。\n"
+                    + "「清空重来」把皮肤和参数一起复位。"},
+            {"7", "导出与放进游戏",
+                    "「导出 PNG」存 64×64 带 alpha 的图。\n"
+                    + "Java 版服务器：改名成 正版用户名.png，放进服务器根目录。\n"
+                    + "皮肤站：上传这张图，用同一个正版 ID 登录即可。"},
+            {"8", "常见问题",
+                    "只支持 64×64，导入 64×32 老皮肤会提示尺寸不符。\n"
+                    + "半透明像素在旧版本客户端会显示成实色，这是游戏本身限制，导出不做强制二值化。\n"
+                    + "手臂、脖子看着错位，先在体型里切「粗壮 / 纤细」对照，多半是选错体型。\n"
+                    + "生成器不画披风（cape）。"}
+    };
+
+    public Tutorial(JFrame owner) {
+        super(owner, "使用教程", true);
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
+
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(Theme.BG);
+        root.setBorder(new EmptyBorder(16, 18, 12, 18));
+
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(false);
+        JLabel title = new JLabel("使用教程");
+        title.setForeground(Theme.TEXT);
+        title.setFont(Theme.bold(18));
+        head.add(title, BorderLayout.WEST);
+        JLabel tag = new JLabel("桌面版");
+        tag.setForeground(Theme.DIM);
+        tag.setFont(Theme.ui(11));
+        head.add(tag, BorderLayout.EAST);
+        root.add(head, BorderLayout.NORTH);
+
+        JPanel list = new JPanel();
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.setBackground(Theme.BG);
+        list.setBorder(new EmptyBorder(12, 0, 6, 0));
+        for (String[] s : SECTIONS) list.add(card(s[0], s[1], s[2]));
+
+        JScrollPane sp = new JScrollPane(list,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setBorder(BorderFactory.createEmptyBorder());
+        sp.getViewport().setBackground(Theme.BG);
+        sp.setBackground(Theme.BG);
+        sp.getVerticalScrollBar().setUnitIncrement(18);
+        root.add(sp, BorderLayout.CENTER);
+
+        JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        foot.setOpaque(false);
+        foot.setBorder(new EmptyBorder(8, 0, 0, 0));
+        JLabel lic = new JLabel("PolyForm Noncommercial 1.0.0 · 禁止商业使用");
+        lic.setForeground(Theme.DIM);
+        lic.setFont(Theme.ui(10));
+        foot.add(lic);
+        foot.add(Box.createHorizontalStrut(14));
+        Ui.Flat close = new Ui.Flat("知道了", true);
+        close.addActionListener(e -> dispose());
+        foot.add(close);
+        root.add(foot, BorderLayout.SOUTH);
+
+        setContentPane(root);
+        setSize(740, 680);
+        setLocationRelativeTo(owner);
+    }
+
+    private JComponent card(String no, String title, String body) {
+        Rounded box = new Rounded();
+        box.setLayout(new BorderLayout(0, 6));
+        box.setBorder(new EmptyBorder(12, 15, 13, 15));
+        box.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.setMaximumSize(new Dimension(Integer.MAX_VALUE, 4000));
+
+        JLabel t = new JLabel(no + " · " + title);
+        t.setForeground(Theme.ACCENT);
+        t.setFont(Theme.bold(14));
+        box.add(t, BorderLayout.NORTH);
+
+        JLabel txt = new JLabel(wrap(body, 640));
+        txt.setForeground(Theme.TEXT);
+        txt.setFont(Theme.ui(12));
+        txt.setVerticalAlignment(SwingConstants.TOP);
+        box.add(txt, BorderLayout.CENTER);
+
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.setBorder(new EmptyBorder(0, 0, 10, 0));
+        holder.add(box, BorderLayout.CENTER);
+        holder.setAlignmentX(Component.LEFT_ALIGNMENT);
+        holder.setMaximumSize(new Dimension(Integer.MAX_VALUE, 4000));
+        return holder;
+    }
+
+    /** 按像素宽度手工折行，JLabel 的 HTML 只会硬换，这里直接算好 */
+    private static String wrap(String body, int maxPx) {
+        FontMetrics fm = new JLabel().getFontMetrics(Theme.ui(12));
+        StringBuilder out = new StringBuilder("<html><body>");
+        for (String para : body.split("\n")) {
+            StringBuilder line = new StringBuilder();
+            for (char c : para.toCharArray()) {
+                if (fm.stringWidth(line.toString() + c) > maxPx) {
+                    out.append(line).append("<br>");
+                    line.setLength(0);
+                }
+                line.append(c);
+            }
+            out.append(line).append("<br>");
+        }
+        out.append("</body></html>");
+        return out.toString();
+    }
+
+    private static final class Rounded extends JPanel {
+        Rounded() {
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(Theme.CARD);
+            g.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+            g.setColor(Theme.STROKE);
+            g.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
+            g.dispose();
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package com.flint.skintool;
 
 import com.flint.skinmaker.Recipe;
+import com.flint.skinmaker.ImageRecipe;
 import com.flint.skinmaker.SkinGen;
 
 import javax.imageio.ImageIO;
@@ -20,6 +21,7 @@ public class App extends JFrame {
     private Recipe recipe;
     private int[] skin;
     private boolean locked;
+    private boolean keepArt;
     private boolean dirty;
 
     private SkinCanvas canvas;
@@ -64,10 +66,16 @@ public class App extends JFrame {
         title.setForeground(Theme.TEXT);
         title.setFont(Theme.bold(19));
         head.add(title, BorderLayout.WEST);
+        JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        headRight.setOpaque(false);
         JLabel sub = new JLabel("拖动旋转 · 滚轮缩放 · 双击回正");
         sub.setForeground(Theme.DIM);
         sub.setFont(Theme.ui(11));
-        head.add(sub, BorderLayout.EAST);
+        headRight.add(sub);
+        Ui.Flat bTut = new Ui.Flat("教程", false);
+        bTut.addActionListener(e -> new Tutorial(App.this).setVisible(true));
+        headRight.add(bTut);
+        head.add(headRight, BorderLayout.EAST);
         root.add(head, BorderLayout.NORTH);
 
         canvas = new SkinCanvas();
@@ -117,7 +125,6 @@ public class App extends JFrame {
         bSave.addActionListener(e -> exportPng());
         Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
         bLoad.addActionListener(e -> importPng());
-
         btns.add(bRegen);
         btns.add(bRand);
         btns.add(bEdit);
@@ -278,6 +285,7 @@ public class App extends JFrame {
                     return;
                 }
                 recipe.applyPreset(idx);
+                keepArt = true;
                 rebuild();
             });
             presets.add(b);
@@ -355,6 +363,8 @@ public class App extends JFrame {
     }
 
     private void rebuild() {
+        if (!keepArt) recipe.handPreset = -1;
+        keepArt = false;
         skin = SkinGen.build(recipe);
         locked = false;
         dirty = false;
@@ -386,26 +396,7 @@ public class App extends JFrame {
     }
 
     private void randomize() {
-        Random r = new Random();
-        recipe.model = r.nextBoolean() ? "steve" : "alex";
-        recipe.skinTone = Recipe.SKIN_TONES[r.nextInt(Recipe.SKIN_TONES.length)];
-        String[] hair = {"buzz", "short", "bangs", "middle", "long", "ponytail", "mohawk", "curly"};
-        recipe.hairStyle = hair[r.nextInt(hair.length)];
-        recipe.hairColor = Recipe.HAIR_COLORS[r.nextInt(Recipe.HAIR_COLORS.length)];
-        recipe.eyeStyle = Recipe.EYE_STYLES[1][r.nextInt(Recipe.EYE_STYLES[1].length)];
-        recipe.eyeColor = Recipe.EYE_COLORS[r.nextInt(Recipe.EYE_COLORS.length)];
-        recipe.faceExtra = r.nextInt(3) == 0
-                ? Recipe.FACE_EXTRAS[1][1 + r.nextInt(Recipe.FACE_EXTRAS[1].length - 1)] : "none";
-        recipe.topStyle = Recipe.TOP_STYLES[1][r.nextInt(Recipe.TOP_STYLES[1].length)];
-        recipe.topColor = Recipe.PALETTE[r.nextInt(Recipe.PALETTE.length)];
-        recipe.accent = Recipe.PALETTE[r.nextInt(Recipe.PALETTE.length)];
-        recipe.pantsStyle = Recipe.PANTS_STYLES[1][r.nextInt(Recipe.PANTS_STYLES[1].length)];
-        recipe.pantsColor = Recipe.PALETTE[r.nextInt(Recipe.PALETTE.length)];
-        recipe.shoeStyle = Recipe.SHOE_STYLES[1][r.nextInt(Recipe.SHOE_STYLES[1].length)];
-        recipe.shoeColor = Recipe.PALETTE[r.nextInt(Recipe.PALETTE.length)];
-        recipe.hat = r.nextInt(3) == 0 ? "none" : Recipe.HATS[1][r.nextInt(Recipe.HATS[1].length)];
-        recipe.hatColor = Recipe.PALETTE[r.nextInt(Recipe.PALETTE.length)];
-        recipe.outer = r.nextBoolean();
+        recipe.randomize(new Random());
         rebuild();
         setStatus("换了一套随机的");
     }
@@ -428,6 +419,7 @@ public class App extends JFrame {
         }
     }
 
+    /** 选一张图片，按它的纵向配色（发/脸/上衣/裤/鞋）生成一套皮肤 */
     private void exportPng() {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("导出 64×64 皮肤");
