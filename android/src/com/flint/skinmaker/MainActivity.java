@@ -60,6 +60,8 @@ public class MainActivity extends Activity {
     SkinView preview;
     /** 预览身材，只影响 3D 渲染，不改皮肤像素 */
     String viewModel = "steve";
+    /** 授权回来后按这个继续导出 */
+    boolean pendingBedrock;
     TextView bCoarse, bSlim;
     LinearLayout panel;
     final List<Runnable> refreshers = new ArrayList<Runnable>();
@@ -182,7 +184,13 @@ public class MainActivity extends Activity {
         TextView bSave = btn("导出");
         bSave.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                exportPng();
+                exportPng(false);
+            }
+        });
+        TextView bBed = btn("基岩版");
+        bBed.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportPng(true);
             }
         });
         TextView bLoad = btn("导入");
@@ -194,7 +202,8 @@ public class MainActivity extends Activity {
         bar.addView(bDraw, lpWeight(1f));
         bar.addView(bRand, lpWeight(1f));
         bar.addView(bEdit, lpWeight(1f));
-        bar.addView(bSave, lpWeight(1f));
+        bar.addView(bSave, lpWeight(0.8f));
+        bar.addView(bBed, lpWeight(0.8f));
         bar.addView(bLoad, lpWeight(0.7f));
         root.addView(bar);
 
@@ -815,11 +824,16 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------ 导出
-    void exportPng() {
+    /** bedrock 为 true 时导出基岩版：左侧贴图翻正、第一层补实 */
+    void exportPng(boolean bedrock) {
         if (skin == null) skin = SkinGen.build(recipe);
+        int[] out = bedrock
+                ? Bedrock.opaque(Bedrock.convert(skin, "alex".equals(viewModel)))
+                : skin;
         Bitmap bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
-        bmp.setPixels(skin, 0, 64, 0, 0, 64, 64);
-        String name = "mcskin_" + System.currentTimeMillis() + ".png";
+        bmp.setPixels(out, 0, 64, 0, 0, 64, 64);
+        String name = (bedrock ? "mcskin_bedrock_" : "mcskin_")
+                + System.currentTimeMillis() + ".png";
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentValues cv = new ContentValues();
@@ -832,10 +846,12 @@ public class MainActivity extends Activity {
                 OutputStream os = getContentResolver().openOutputStream(uri);
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
                 os.close();
-                toast("已保存到相册 · Pictures/MCSkin/" + name);
+                toast((bedrock ? "基岩版已保存 · 导入时选" + ("alex".equals(viewModel) ? "纤细" : "粗壮") + "体型 · " : "已保存到相册 · ")
+                        + "Pictures/MCSkin/" + name);
             } else {
                 if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         != PackageManager.PERMISSION_GRANTED) {
+                    pendingBedrock = bedrock;
                     requestPermissions(new String[]{
                             android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_PERM);
                     toast("给个存储权限才能存到相册");
@@ -848,7 +864,8 @@ public class MainActivity extends Activity {
                 FileOutputStream fos = new FileOutputStream(f);
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
                 fos.close();
-                toast("已保存 " + f.getAbsolutePath());
+                toast(bedrock ? "基岩版已保存：" + f.getName()
+                        : "已保存 " + f.getAbsolutePath());
             }
         } catch (Exception ex) {
             toast("保存失败：" + ex.getMessage());
@@ -949,7 +966,7 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
         if (req == REQ_PERM && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
-            exportPng();
+            exportPng(pendingBedrock);
         }
     }
 }
