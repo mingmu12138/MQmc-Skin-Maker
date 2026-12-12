@@ -49,6 +49,12 @@
 7. 胳膊内侧最深，其次肘部，越往外越亮。
 8. 第二层只做立体：下摆一圈、袖口一圈、裤脚一圈，别整件复制。
 
+### 基岩版
+
+Java 版渲染左臂、左腿时会把贴图水平翻一次，基岩版不翻，同一张皮肤在基岩里左半身方向是反的；基岩还会把第一层里的透明像素画成破洞。
+
+导出时点「基岩版」，存前做三件事：左臂、左袖、左腿、左裤四块贴图水平翻正；第一层透明像素补成紧邻的实色；存成不带 alpha 的 64×64 PNG。导入时按提示选粗壮或纤细，选错会出斜向破洞。
+
 ## 运行
 
 Windows 免安装版：解压后双击 `MQmc皮肤制作器.exe`，自带 JRE，不需要装 Java。
@@ -85,7 +91,7 @@ javac -encoding UTF-8 -d build/classes (Get-ChildItem -Recurse src\*.java).FullN
 jar cfe build/app/mcskin.jar com.flint.skintool.Main -C build/classes .
 
 # 3. 出 exe（app-image 形式，自带 runtime）
-jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.2 ^
+jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.3 ^
   --input build/app --main-jar mcskin.jar --main-class com.flint.skintool.Main ^
   --icon icon.ico --dest dist
 ```
@@ -107,6 +113,7 @@ jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.2 ^
 
 ## 更新记录
 
+- 1.2.3 — 加「基岩版」导出：左侧四块贴图翻正、第一层补实、输出无 alpha 的 64×64；教程补基岩版导入步骤。
 - 1.2.2 — 服装按教程重排：腰线上移、领口留位加花边、阴影收在上衣框内、门襟下深上浅、背面单独画、腿部褶皱两列渐变且左右错色；第二层加下摆 / 袖口 / 裤脚三圈。
 - 1.2.1 — 头发按固定画法重做：发缕两条竖线、发根一行压深、第二层（帽子层）前后顶面复制出头发外壳并接住四个拐角；侧面与后脑同步。
 - 1.2.0 — 预设改成按「画法公式」重绘：六个面全部铺色、三档色调、部位阴影清单、高光只打头顶胸口发梢、眼睛一行眼白加虹膜、丝袜腿环做不对称。
@@ -123,6 +130,7 @@ jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.2 ^
 src/com/flint/skinmaker/   皮肤合成与 3D 光栅化（与安卓版共用同一份，纯 Java）
   Recipe.java              17 项参数、选项表、8 套预设
   Art.java                 8 套手绘预设，按画法公式铺面（纯 Java，两端共用）
+  Bedrock.java             基岩版导出：左侧贴图翻正 + 第一层补实（纯 Java，两端共用）
   ImageRecipe.java         从图片按条带取色，写回配方（纯 Java，两端共用，界面暂未接入）
   SkinGen.java             把参数画成 64×64 像素
   Skin3D.java              72 个面的软件光栅化，正交投影
