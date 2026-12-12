@@ -59,8 +59,6 @@ Java 版渲染左臂、左腿时会把贴图水平翻一次，基岩版不翻，
 
 Windows 免安装版：解压后双击 `MQmc皮肤制作器.exe`，自带 JRE，不需要装 Java。
 
-jar 版：解压后双击 `启动.bat`，或 `java -jar MQmc-Skin-Maker.jar`，需要 Java 17 及以上。
-
 源码运行（需要 JDK 17）：
 
 ```
