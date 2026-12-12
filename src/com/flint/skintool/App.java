@@ -1,5 +1,6 @@
 package com.flint.skintool;
 
+import com.flint.skinmaker.Bedrock;
 import com.flint.skinmaker.Recipe;
 import com.flint.skinmaker.ImageRecipe;
 import com.flint.skinmaker.SkinGen;
@@ -103,7 +104,7 @@ public class App extends JFrame {
         bottom.setBackground(Theme.BG);
         bottom.setBorder(new EmptyBorder(6, 12, 8, 12));
 
-        JPanel btns = new JPanel(new GridLayout(1, 5, 8, 0));
+        JPanel btns = new JPanel(new GridLayout(1, 6, 6, 0));
         btns.setOpaque(false);
 
         bRegen = new Ui.Flat("重新生成", true);
@@ -122,13 +123,17 @@ public class App extends JFrame {
         Ui.Flat bEdit = new Ui.Flat("像素编辑", false);
         bEdit.addActionListener(e -> openEditor());
         Ui.Flat bSave = new Ui.Flat("导出 PNG", false);
-        bSave.addActionListener(e -> exportPng());
+        bSave.addActionListener(e -> exportPng(false));
+        Ui.Flat bBed = new Ui.Flat("基岩版", false);
+        bBed.addActionListener(e -> exportPng(true));
+        bBed.setToolTipText("国际版基岩：左侧贴图方向翻正、第一层补实，导入时按图里的体型选");
         Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
         bLoad.addActionListener(e -> importPng());
         btns.add(bRegen);
         btns.add(bRand);
         btns.add(bEdit);
         btns.add(bSave);
+        btns.add(bBed);
         btns.add(bLoad);
         bottom.add(btns, BorderLayout.CENTER);
 
@@ -419,20 +424,25 @@ public class App extends JFrame {
         }
     }
 
-    /** 选一张图片，按它的纵向配色（发/脸/上衣/裤/鞋）生成一套皮肤 */
-    private void exportPng() {
+    /** 导出 64×64 PNG；bedrock 为 true 时走基岩版转换 */
+    private void exportPng(boolean bedrock) {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("导出 64×64 皮肤");
-        fc.setSelectedFile(new File("skin.png"));
+        fc.setDialogTitle(bedrock ? "导出基岩版 64×64 皮肤" : "导出 64×64 皮肤");
+        fc.setSelectedFile(new File(bedrock ? "skin_bedrock.png" : "skin.png"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File f = fc.getSelectedFile();
         if (!f.getName().toLowerCase().endsWith(".png"))
             f = new File(f.getParentFile(), f.getName() + ".png");
+        boolean slim = "alex".equals(recipe.model);
         try {
-            BufferedImage img = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
-            img.setRGB(0, 0, 64, 64, skin, 0, 64);
+            int[] out = bedrock ? Bedrock.opaque(Bedrock.convert(skin, slim)) : skin;
+            BufferedImage img = new BufferedImage(64, 64,
+                    bedrock ? BufferedImage.TYPE_INT_RGB : BufferedImage.TYPE_INT_ARGB);
+            img.setRGB(0, 0, 64, 64, out, 0, 64);
             ImageIO.write(img, "png", f);
-            setStatus("已导出：" + f.getName());
+            setStatus(bedrock
+                    ? "已导出基岩版：" + f.getName() + " · 导入时选" + (slim ? "纤细" : "粗壮") + "体型"
+                    : "已导出：" + f.getName());
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, "导出失败：" + e.getMessage());
         }
