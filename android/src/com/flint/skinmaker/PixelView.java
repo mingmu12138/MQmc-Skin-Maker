@@ -25,7 +25,10 @@ public class PixelView extends View {
             SkinGen.RARM, SkinGen.RARMO, SkinGen.LARM, SkinGen.LARMO,
             SkinGen.RLEG, SkinGen.RLEGO, SkinGen.LLEG, SkinGen.LLEGO};
     public static final String[] PART_NAMES = {"头部", "帽/发外层", "上身", "外套外层",
-            "右臂", "右袖外层", "左臂", "左袖外层", "右腿", "右裤外层", "左腿", "左裤外层"};
+            "右臂", "右袖外层", "左臂", "左袖外层", "右腿", "右裤外层", "左腿", "左裤外层", "空闲格"};
+
+    /** PART_NAMES 里「空闲格」的下标：不参与模型渲染的格子，Fresh Moves 这类资源包的动画眼睛放在这里 */
+    public static final int EMPTY_INDEX = 12;
 
     /** 12 个部件的 6 个面矩形，开机算一次，拖笔时不再反复分配 */
     static final int[][][] PART_FACES = new int[12][][];
@@ -111,7 +114,7 @@ public class PixelView extends View {
     /** 定位到某个部件：放大到该区域并高亮 */
     public void focusPart(int idx) {
         focus = idx;
-        int[] b = boundsOf(PART_IDS[idx]);
+        int[] b = idx == EMPTY_INDEX ? new int[]{0, 0, 64, 20} : boundsOf(PART_IDS[idx]);
         float bw = b[2] - b[0], bh = b[3] - b[1];
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) {
@@ -172,6 +175,7 @@ public class PixelView extends View {
 
     private boolean editable(int x, int y) {
         if (x < 0 || x > 63 || y < 0 || y > 63) return false;
+        if (EmptyGrid.is(x, y)) return scope == SCOPE_ALL || scope == SCOPE_HEAD;
         if (scope == SCOPE_ALL) return true;
         return inScope(partIndexAt(x, y), scope);
     }
@@ -189,6 +193,7 @@ public class PixelView extends View {
                     return PART_NAMES[k] + " (" + ix + "," + iy + ")";
             }
         }
+        if (EmptyGrid.is(ix, iy)) return "空闲格 (" + ix + "," + iy + ")";
         return "空白区 (" + ix + "," + iy + ")";
     }
 
@@ -287,6 +292,13 @@ public class PixelView extends View {
             partPaint.setColor(sel ? (over ? 0xFFFFC46B : 0xFF6FB6FF)
                     : (over ? 0x77E8A33C : 0x664A9EFF));
             canvas.drawRect(b[0], b[1], b[2], b[3], partPaint);
+        }
+        if (focus == EMPTY_INDEX) {
+            partPaint.setStyle(Paint.Style.STROKE);
+            partPaint.setStrokeWidth(1f / scale);
+            partPaint.setColor(0xFFB07CFF);
+            for (int[] b : EmptyGrid.BLOCKS)
+                canvas.drawRect(b[0], b[1], b[0] + b[2], b[1] + b[3], partPaint);
         }
     }
 

@@ -252,15 +252,19 @@ public class EditorActivity extends Activity {
             public void run() {
                 parts.removeAllViews();
                 int scope = pv.getScope();
-                for (int k = 0; k < PixelView.PART_IDS.length; k++) {
-                    if (!PixelView.inScope(k, scope)) continue;
+                for (int k = 0; k <= PixelView.EMPTY_INDEX; k++) {
+                    if (k == PixelView.EMPTY_INDEX) {
+                        if (scope != PixelView.SCOPE_ALL && scope != PixelView.SCOPE_HEAD) continue;
+                    } else if (!PixelView.inScope(k, scope)) continue;
                     final int idx2 = k;
                     TextView pc = chip(PixelView.PART_NAMES[k], false);
                     pc.setOnClickListener(new View.OnClickListener() {
                         public void onClick(View v) {
                             pv.focusPart(idx2);
                             selectTool(PixelView.BRUSH);
-                            info.setText("已定位：" + PixelView.PART_NAMES[idx2]);
+                            info.setText(idx2 == PixelView.EMPTY_INDEX
+                                    ? "空闲格：不参与模型渲染的格子，Fresh Moves 这类资源包的动画眼睛就放在这里"
+                                    : "已定位：" + PixelView.PART_NAMES[idx2]);
                         }
                     });
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
