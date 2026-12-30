@@ -26,7 +26,12 @@ class PixelDialog extends JDialog {
             SkinGen.RARM, SkinGen.RARMO, SkinGen.LARM, SkinGen.LARMO,
             SkinGen.RLEG, SkinGen.RLEGO, SkinGen.LLEG, SkinGen.LLEGO};
     static final String[] PART_NAMES = {"头部", "帽/发外层", "上身", "外套外层",
-            "右臂", "右袖外层", "左臂", "左袖外层", "右腿", "右裤外层", "左腿", "左裤外层"};
+            "右臂", "右袖外层", "左臂", "左袖外层", "右腿", "右裤外层", "左腿", "左裤外层", "空闲格"};
+    /** 12 个部件之外、不进模型渲染的空闲格：资源包（Fresh Moves 等）把动画眼睛的像素放这里 */
+    static int[][] EMPTY_BLOCKS = com.flint.skinmaker.EmptyGrid.BLOCKS;
+    static final int PARTS = 13;
+    static final int EMPTY_PART = 12;
+
     static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7}, {8, 9, 10, 11}, {4, 5, 6, 7}};
     static final String[] GROUP_NAMES = {"换头", "换上衣", "换裤子", "换胳膊"};
     static final String[] GROUP_NOTES = {"头部 ＋ 头发／帽子", "上衣 ＋ 外套 ＋ 两只袖子",
@@ -55,13 +60,14 @@ class PixelDialog extends JDialog {
     private Ui.Flat[] scopeChips;
     private Ui.Swatch curColor;
 
-    private final int[][][] faces = new int[12][][];
+    private final int[][][] faces = new int[PARTS][][];
 
     PixelDialog(Frame owner, int[] skin, String model) {
         super(owner, "像素编辑", true);
         System.arraycopy(skin, 0, px, 0, 4096);
         this.model = model == null ? "steve" : model;
-        for (int k = 0; k < 12; k++) faces[k] = facesOf(PART_IDS[k]);
+        for (int k = 0; k < PART_IDS.length; k++) faces[k] = facesOf(PART_IDS[k]);
+        faces[EMPTY_PART] = EMPTY_BLOCKS;
         setContentPane(build());
         setSize(1060, 880);
         setMinimumSize(new Dimension(900, 760));
@@ -219,7 +225,7 @@ class PixelDialog extends JDialog {
 
         partsBox = new JPanel(new FlowLayout(FlowLayout.LEFT, 5, 2));
         partsBox.setOpaque(false);
-        partsBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 66));
+        partsBox.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
         south.add(partsBox);
 
         JPanel colors = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
@@ -301,6 +307,8 @@ class PixelDialog extends JDialog {
             b.addActionListener(e -> {
                 focus = id;
                 rebuildParts();
+                if (id == EMPTY_PART)
+                    info.setText("空闲格：不参与模型渲染的格子，Fresh Moves 这类资源包的动画眼睛就放在这里");
                 pc.repaint();
             });
             partsBox.add(b);
@@ -312,7 +320,7 @@ class PixelDialog extends JDialog {
     static int[] partsForScope(int scope) {
         switch (scope) {
             case SCOPE_HEAD:
-                return new int[]{0, 1};
+                return new int[]{0, 1, EMPTY_PART};
             case SCOPE_BODY:
                 return new int[]{2, 3};
             case SCOPE_ARM:
@@ -320,15 +328,15 @@ class PixelDialog extends JDialog {
             case SCOPE_LEG:
                 return new int[]{8, 9, 10, 11};
             default:
-                return new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+                return new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, EMPTY_PART};
         }
     }
 
     static boolean inScope(int partIdx, int scope) {
-        if (partIdx < 0) return false;
+        if (partIdx < 0) return scope == SCOPE_ALL;
         switch (scope) {
             case SCOPE_HEAD:
-                return partIdx <= 1;
+                return partIdx <= 1 || partIdx == EMPTY_PART;
             case SCOPE_BODY:
                 return partIdx == 2 || partIdx == 3;
             case SCOPE_ARM:
@@ -684,7 +692,7 @@ class PixelDialog extends JDialog {
         }
 
         int partIndexAt(int ix, int iy) {
-            for (int k = 0; k < 12; k++)
+            for (int k = 0; k < PARTS; k++)
                 for (int[] f : faces[k])
                     if (ix >= f[0] && ix < f[0] + f[2] && iy >= f[1] && iy < f[1] + f[3])
                         return k;
@@ -715,21 +723,39 @@ class PixelDialog extends JDialog {
 
             if (scope != SCOPE_ALL) {
                 g.setColor(new Color(0x08, 0x0A, 0x0E, 0xC0));
-                for (int k = 0; k < 12; k++) {
+                for (int k = 0; k < PARTS; k++) {
                     if (inScope(k, scope)) continue;
+                    if (k == EMPTY_PART) {
+                        for (int[] f : faces[k])
+                            g.fillRect(ox + f[0] * scale, oy + f[1] * scale,
+                                    f[2] * scale, f[3] * scale);
+                        continue;
+                    }
                     int[] b = bounds(k);
                     g.fillRect(ox + b[0] * scale, oy + b[1] * scale,
                             (b[2] - b[0]) * scale, (b[3] - b[1]) * scale);
                 }
             }
 
-            for (int k = 0; k < 12; k++) {
-                int[] b = bounds(k);
+            for (int k = 0; k < PARTS; k++) {
                 boolean over = (k % 2) == 1;
                 boolean sel = k == focus;
                 g.setColor(new Color(over ? 0xE8 : 0x4A, over ? 0xA3 : 0x9E, over ? 0x3C : 0xFF,
                         sel ? 0xFF : 0x66));
                 g.setStroke(new BasicStroke(sel ? 2f : 1f));
+                if (k == EMPTY_PART) {
+                    if (!sel) continue;   // 空闲格只在聚焦时画框，平时不干扰
+                    g.setColor(new Color(0xC7, 0x6B, 0xFF, 0xFF));
+                    for (int[] f : faces[k])
+                        g.drawRect(ox + f[0] * scale, oy + f[1] * scale,
+                                f[2] * scale, f[3] * scale);
+                    g.setColor(new Color(0xC7, 0x6B, 0xFF, 0x30));
+                    for (int[] f : faces[k])
+                        g.fillRect(ox + f[0] * scale, oy + f[1] * scale,
+                                f[2] * scale, f[3] * scale);
+                    continue;
+                }
+                int[] b = bounds(k);
                 g.drawRect(ox + b[0] * scale, oy + b[1] * scale,
                         (b[2] - b[0]) * scale, (b[3] - b[1]) * scale);
                 if (sel) {

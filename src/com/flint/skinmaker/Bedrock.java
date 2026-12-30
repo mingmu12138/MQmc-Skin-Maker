@@ -60,6 +60,7 @@ public final class Bedrock {
                 for (int y = b[1]; y < b[1] + b[3]; y++) {
                     for (int x = b[0]; x < b[0] + b[2]; x++) {
                         int i = y * 64 + x;
+                        if (EmptyGrid.MASK[i]) continue;
                         if ((px[i] >>> 24) != 0) continue;
                         int c = nearest(px, b, x, y);
                         if (c != 0) {
@@ -93,6 +94,7 @@ public final class Bedrock {
     public static int[] opaque(int[] src) {
         int[] px = src.clone();
         for (int i = 0; i < px.length; i++) {
+            if (EmptyGrid.MASK[i]) continue;   // 空闲格里的动画像素保持原样
             int a = px[i] >>> 24;
             if (a != 0 && a != 255) px[i] = (px[i] & 0xFFFFFF) | 0xFF000000;
         }
