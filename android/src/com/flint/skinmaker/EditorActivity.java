@@ -202,7 +202,7 @@ public class EditorActivity extends Activity {
             lp.rightMargin = dp(5);
             colors.addView(sw, lp);
         }
-        TextView more = chip("调色", false);
+        TextView more = chip("调色盘", false);
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 openPalette();

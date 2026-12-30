@@ -223,6 +223,13 @@ class PixelDialog extends JDialog {
         JPanel tf = new JPanel(new BorderLayout(6, 0));
         tf.setOpaque(false);
         tf.add(tools, BorderLayout.WEST);
+        Ui.Flat palette = new Ui.Flat("调色盘…", false);
+        palette.setToolTipText("点开选任意颜色：36 色块，或进调色盘自己拖；选完的色会排进「最近」");
+        palette.addActionListener(e -> Ui.pickColor(this, new Color(color, true), c -> useColor(c.getRGB())));
+        JPanel paletteBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        paletteBox.setOpaque(false);
+        paletteBox.add(palette);
+        tf.add(paletteBox, BorderLayout.EAST);
         tf.setMaximumSize(new Dimension(Integer.MAX_VALUE, 32));
         tf.setBorder(new EmptyBorder(4, 0, 4, 0));
         south.add(tf);
@@ -283,9 +290,6 @@ class PixelDialog extends JDialog {
             b.addActionListener(e -> useColor(c));
             colors.add(b);
         }
-        Ui.Flat more = new Ui.Flat("调色", false);
-        more.addActionListener(e -> Ui.pickColor(this, new Color(color, true), c -> useColor(c.getRGB())));
-        colors.add(more);
         south.add(colors);
 
         recentRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
@@ -489,7 +493,7 @@ class PixelDialog extends JDialog {
             b.addActionListener(e -> useColor(c));
             recentRow.add(b);
         }
-        if (recentN == 0) recentRow.add(Ui.hint("取过的颜色会排在这里"));
+        if (recentN == 0) recentRow.add(Ui.hint("取过的颜色会排在这里 · 自选色走上面「调色盘…」"));
         recentRow.revalidate();
         recentRow.repaint();
     }
