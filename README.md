@@ -7,6 +7,7 @@
 
 - **参数生成**：体型（粗壮 / 纤细）、肤色、发型、发色、眼睛、脸饰、上衣（9 种）、裤子、鞋子、帽子，主色 / 点缀色 / 裤色 / 鞋色 / 帽色全部可选。
 - **第二层**：外套、袖口、裤脚这类"边角件"单独画在第二层，可开关。
+- **Fresh Moves 眼型**：眼睛可选 1×1 / 1×2 / 1×3 / 2×1 / 2×2 / 2×3 六种尺寸，配四档眼位（下 / 中下 / 中上 / 上），眼睛正上方自动补一行眼睑；配 Expressive / Just Expressions 这类会额外画眼睛的资源包时不会出现重影。
 - **3D 预览**：拖动旋转、滚轮缩放、双击回正，默认游戏式略俯视。
 - **像素编辑**：64×64 逐格画，画笔 / 填充 / 橡皮 / 取色，5 档不透明度，撤销重做。
 - **只改一块**：头 / 上身 / 手臂 / 腿 四档锁定，范围外压暗且画不进去；切到某一档后部件按钮只列这一档的部件。
@@ -57,7 +58,7 @@ Java 版渲染左臂、左腿时会把贴图水平翻一次，基岩版不翻，
 
 ## 运行
 
-Windows 免安装版：解压后双击 `MQmc皮肤制作器.exe`，自带 JRE，不需要装 Java。
+Windows 免安装版：解压后双击 `MQmc皮肤制作器.exe`，自带 JRE，不需要装 Java。包在 Releases 页（`MQmc-Skin-Maker_v1.2.4_win64.zip`，约 23 MB）。
 
 源码运行（需要 JDK 17）：
 
@@ -89,9 +90,13 @@ javac -encoding UTF-8 -d build/classes (Get-ChildItem -Recurse src\*.java).FullN
 jar cfe build/app/mcskin.jar com.flint.skintool.Main -C build/classes .
 
 # 3. 出 exe（app-image 形式，自带 runtime）
-jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.3 ^
+#    --name 必须写 ASCII：UTF-8 代码页下用中文名，jpackage 会漏生成 app\<name>.cfg，
+#    打出来的包双击报 "No such file or directory"。出包后再把 exe / cfg / 目录改成中文名。
+jpackage --type app-image --name MQmcSkinMaker --app-version 1.2.4 ^
   --input build/app --main-jar mcskin.jar --main-class com.flint.skintool.Main ^
-  --icon icon.ico --dest dist
+  --icon icon.ico ^
+  --add-modules java.base,java.desktop,java.logging,java.prefs,java.datatransfer,jdk.unsupported,java.xml ^
+  --dest dist
 ```
 
 `dist\MQmc皮肤制作器\` 里那个 exe 双击就能跑，整个目录拷给别人也能用。
@@ -111,6 +116,7 @@ jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.3 ^
 
 ## 更新记录
 
+- 1.2.4 — 加 Fresh Moves 眼型：1×1 / 1×2 / 1×3 / 2×1 / 2×2 / 2×3 六种尺寸，配四档眼位（下 / 中下 / 中上 / 上），眼睛正上方自动补一行眼睑，避免配 Expressive / Just Expressions 资源包时眼睛重影；桌面版与安卓版同步。修复打包产物缺少 app 启动配置、双击 exe 报 No such file or directory。
 - 1.2.3 — 加「基岩版」导出：左侧四块贴图翻正、第一层补实、输出无 alpha 的 64×64；教程补基岩版导入步骤。
 - 1.2.2 — 服装按教程重排：腰线上移、领口留位加花边、阴影收在上衣框内、门襟下深上浅、背面单独画、腿部褶皱两列渐变且左右错色；第二层加下摆 / 袖口 / 裤脚三圈。
 - 1.2.1 — 头发按固定画法重做：发缕两条竖线、发根一行压深、第二层（帽子层）前后顶面复制出头发外壳并接住四个拐角；侧面与后脑同步。

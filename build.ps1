@@ -22,10 +22,22 @@ $srcs = (Get-ChildItem -Recurse -Filter *.java src).FullName
 Copy-Item "src\com\flint\skintool\icon*.png" -Destination build\classes
 & $jar cfe "build\app\mcskin.jar" com.flint.skintool.Main -C build\classes .
 
-& $jpackage --type app-image --name "MQmc皮肤制作器" --app-version 1.2.4 `
+& $jpackage --type app-image --name "MQmcSkinMaker" --app-version 1.2.4 `
     --vendor "布鲁托是小馋猫" --copyright "布鲁托是小馋猫" `
     --icon "$root\icon.ico" --input build\app --main-jar mcskin.jar `
-    --main-class com.flint.skintool.Main --java-options "-Xmx512m" --dest "$root\dist"
+    --main-class com.flint.skintool.Main --java-options "-Xmx512m" `
+    --add-modules java.base,java.desktop,java.logging,java.prefs,java.datatransfer,jdk.unsupported,java.xml `
+    --dest "$root\dist"
+
+# jpackage 在 UTF-8 代码页下用中文 --name 会漏掉 app 目录里的 cfg，先出 ASCII 名再改回中文
+$ascii = Join-Path $root 'dist\MQmcSkinMaker'
+$cn = Join-Path $root 'dist\MQmc皮肤制作器'
+if (-not (Test-Path (Join-Path $ascii 'app\MQmcSkinMaker.cfg'))) {
+    throw "jpackage 没有生成 app\MQmcSkinMaker.cfg，包是坏的"
+}
+Rename-Item (Join-Path $ascii 'MQmcSkinMaker.exe') 'MQmc皮肤制作器.exe'
+Rename-Item (Join-Path $ascii 'app\MQmcSkinMaker.cfg') 'MQmc皮肤制作器.cfg'
+Rename-Item $ascii 'MQmc皮肤制作器'
 
 Write-Host "完成：dist\MQmc皮肤制作器\MQmc皮肤制作器.exe"
 
