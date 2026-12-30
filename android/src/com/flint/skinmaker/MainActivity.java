@@ -94,6 +94,14 @@ public class MainActivity extends Activity {
         } else {
             rebuild();
         }
+        // 主路径是画板：进来直接开像素编辑，返回才看到预览与参数
+        if (b == null) {
+            getWindow().getDecorView().postDelayed(new Runnable() {
+                public void run() {
+                    openEditor();
+                }
+            }, 350);
+        }
     }
 
     // ------------------------------------------------------------ 界面
@@ -165,14 +173,23 @@ public class MainActivity extends Activity {
         bDraw = btn("重新生成");
         bDraw.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                rebuild();
-                toast("已按当前参数重新生成");
+                confirmThen(new Runnable() {
+                    public void run() {
+                        rebuild();
+                        toast("已按当前参数重新生成");
+                    }
+                }, "重新生成");
             }
         });
         bRand = btn("随机");
         bRand.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                randomize();
+                confirmThen(new Runnable() {
+                    public void run() {
+                        recipe.randomize(new Random());
+                        syncAll();
+                    }
+                }, "随机一套");
             }
         });
         TextView bEdit = btn("像素编辑");
@@ -199,12 +216,10 @@ public class MainActivity extends Activity {
                 pickImage();
             }
         });
-        bar.addView(bDraw, lpWeight(1f));
-        bar.addView(bRand, lpWeight(1f));
-        bar.addView(bEdit, lpWeight(1f));
-        bar.addView(bSave, lpWeight(0.8f));
-        bar.addView(bBed, lpWeight(0.8f));
-        bar.addView(bLoad, lpWeight(0.7f));
+        bar.addView(bEdit, lpWeight(1.3f));
+        bar.addView(bSave, lpWeight(1f));
+        bar.addView(bBed, lpWeight(1f));
+        bar.addView(bLoad, lpWeight(1f));
         root.addView(bar);
 
         barHint = new TextView(this);
@@ -227,7 +242,7 @@ public class MainActivity extends Activity {
         panelMask.setClickable(true);
         panelMask.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                toast("参数已锁定 · 点上面的「重新生成」才会按参数重做");
+                toast("参数已锁定 · 到「起稿」里点「重新生成」才会按参数重做");
             }
         });
         LinearLayout mbox = new LinearLayout(this);
@@ -239,7 +254,7 @@ public class MainActivity extends Activity {
         mt1.setTextColor(0xFFEAF2FF);
         mt1.setGravity(Gravity.CENTER);
         TextView mt2 = new TextView(this);
-        mt2.setText("当前是导入或手绘的皮肤\n点上面的「重新生成」才会按参数重做");
+        mt2.setText("当前是导入或手绘的皮肤\n到「起稿」里点「重新生成」才会按参数重做");
         mt2.setTextSize(11);
         mt2.setTextColor(C_DIM);
         mt2.setGravity(Gravity.CENTER);
@@ -264,6 +279,7 @@ public class MainActivity extends Activity {
     }
 
     void buildPanel() {
+        addGenRow();
         addPresetRow();
         addStrRow("体型", Recipe.MODELS, new StrVal() {
             public String get() {
@@ -452,6 +468,51 @@ public class MainActivity extends Activity {
         tv.setSingleLine(true);
         row.addView(tv, new LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT));
         return row;
+    }
+
+    /** 起稿：重新生成 / 随机，放在参数面板最上面 */
+    void addGenRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(4), 0, dp(4));
+        TextView tag = new TextView(this);
+        tag.setText("起稿");
+        tag.setTextSize(11);
+        tag.setTextColor(C_DIM);
+        tag.setPadding(0, 0, dp(8), 0);
+        row.addView(tag);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.rightMargin = dp(6);
+        row.addView(bDraw, lp);
+        row.addView(bRand, lp);
+        panel.addView(row);
+
+        TextView hint = new TextView(this);
+        hint.setText("生成只是起点，具体像素进「像素编辑」改");
+        hint.setTextSize(10);
+        hint.setTextColor(C_DIM);
+        hint.setPadding(0, 0, 0, dp(4));
+        panel.addView(hint);
+    }
+
+    /** 皮肤是手绘或导入的，覆盖前先问一句 */
+    void confirmThen(final Runnable r, String what) {
+        if (!locked) {
+            r.run();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(what)
+                .setMessage("当前皮肤是手绘或导入的，" + what + "会把整张图覆盖。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("继续", new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        r.run();
+                    }
+                })
+                .show();
     }
 
     void addPresetRow() {
@@ -746,15 +807,15 @@ public class MainActivity extends Activity {
         if (panelMask != null) panelMask.setVisibility(locked ? View.VISIBLE : View.GONE);
         if (bDraw != null) bDraw.setBackground(chipBg(locked, C_CHIP));
         if (bRand != null) {
-            bRand.setAlpha(locked ? 0.38f : 1f);
-            bRand.setEnabled(!locked);
+            bRand.setAlpha(1f);
+            bRand.setEnabled(true);
         }
         if (barHint == null) return;
         if (!locked) {
             barHint.setText("参数即改即生效");
             barHint.setTextColor(C_DIM);
         } else {
-            barHint.setText("导入／手绘的画面已锁住参数 · 点「重新生成」按参数重做");
+            barHint.setText("画面已锁住参数 · 到「起稿」里点「重新生成」按参数重做");
             barHint.setTextColor(0xFF7FD1C0);
         }
     }

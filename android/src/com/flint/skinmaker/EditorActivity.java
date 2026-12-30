@@ -55,6 +55,11 @@ public class EditorActivity extends Activity {
     /** 各范围对应的首个部件下标（0 头 1 帽 2 身 3 外套 4 右臂 … 8 右腿） */
     static final int[] scopeStart = {0, 0, 2, 4, 8};
 
+    /** 最近用过的颜色，最多 12 个，新的排前面 */
+    final int[] recent = new int[12];
+    int recentN;
+    LinearLayout recentRow;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -112,6 +117,7 @@ public class EditorActivity extends Activity {
         pv.setPixels(px);
         pv.setListener(new PixelView.Listener() {
             public void onPick(int c) {
+                pushRecent(c | 0xFF000000);
                 int a = (c >>> 24) & 255;
                 int step = 4;
                 for (int i = 0; i < ALPHA_STEPS.length; i++)
@@ -185,7 +191,7 @@ public class EditorActivity extends Activity {
             sw.setBackground(bg);
             sw.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    pv.setColor(c);
+                    useColor(c);
                     selectTool(PixelView.BRUSH);
                 }
             });
@@ -205,6 +211,17 @@ public class EditorActivity extends Activity {
         colors.addView(more, lp2);
         root.addView(hs, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        HorizontalScrollView hsR = new HorizontalScrollView(this);
+        hsR.setHorizontalScrollBarEnabled(false);
+        recentRow = new LinearLayout(this);
+        recentRow.setOrientation(LinearLayout.HORIZONTAL);
+        recentRow.setGravity(Gravity.CENTER_VERTICAL);
+        recentRow.setPadding(0, dp(1), 0, dp(2));
+        hsR.addView(recentRow);
+        root.addView(hsR, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        rebuildRecent();
 
         HorizontalScrollView hs0 = new HorizontalScrollView(this);
         hs0.setHorizontalScrollBarEnabled(false);
@@ -347,15 +364,27 @@ public class EditorActivity extends Activity {
                 pickDonor();
             }
         });
-        LinearLayout.LayoutParams lpb = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        TextView bMirror = btn("镜像右侧");
+        bMirror.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pv.mirrorSides();
+                info.setText("右侧已镜像到左侧 · 不想要就点「撤销」");
+            }
+        });
+        HorizontalScrollView hsB = new HorizontalScrollView(this);
+        hsB.setHorizontalScrollBarEnabled(false);
+        LinearLayout.LayoutParams lpb = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpb.rightMargin = dp(6);
         br.addView(bUndo, lpb);
         br.addView(bRedo, lpb);
         br.addView(bFit, lpb);
         br.addView(b3d, lpb);
         br.addView(bPaste, lpb);
-        root.addView(br);
+        br.addView(bMirror, lpb);
+        hsB.addView(br);
+        root.addView(hsB, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         android.widget.FrameLayout wrap = new android.widget.FrameLayout(this);
         wrap.addView(root, new android.widget.FrameLayout.LayoutParams(
@@ -425,9 +454,67 @@ public class EditorActivity extends Activity {
         return (a * 100 / 255) + "%";
     }
 
+    /** 选一个颜色：顺手记进「最近」 */
+    void useColor(int c) {
+        pv.setColor(c | 0xFF000000);
+        pushRecent(c | 0xFF000000);
+    }
+
+    void pushRecent(int c) {
+        int at = -1;
+        for (int i = 0; i < recentN; i++) if (recent[i] == c) { at = i; break; }
+        if (at == 0) return;
+        if (at > 0) {
+            System.arraycopy(recent, 0, recent, 1, at);
+            recent[0] = c;
+        } else {
+            int m = Math.min(recentN, 11);
+            System.arraycopy(recent, 0, recent, 1, m);
+            recent[0] = c;
+            if (recentN < 12) recentN++;
+        }
+        rebuildRecent();
+    }
+
+    void rebuildRecent() {
+        if (recentRow == null) return;
+        recentRow.removeAllViews();
+        TextView tag = new TextView(this);
+        tag.setText("最近");
+        tag.setTextSize(10);
+        tag.setTextColor(C_DIM);
+        tag.setPadding(0, 0, dp(6), 0);
+        recentRow.addView(tag);
+        if (recentN == 0) {
+            TextView h = new TextView(this);
+            h.setText("取过的颜色会排在这里");
+            h.setTextSize(10);
+            h.setTextColor(C_DIM);
+            recentRow.addView(h);
+            return;
+        }
+        for (int i = 0; i < recentN; i++) {
+            final int c = recent[i];
+            View sw = new View(this);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(dp(5));
+            bg.setColor(c);
+            bg.setStroke(dp(1), 0xFF333A44);
+            sw.setBackground(bg);
+            sw.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    useColor(c);
+                    selectTool(PixelView.BRUSH);
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(26), dp(26));
+            lp.rightMargin = dp(5);
+            recentRow.addView(sw, lp);
+        }
+    }
+
     void selectTool(int idx) {
-        pv.setTool(idx);
-        if (idx == PixelView.BRUSH && pv.getBrushAlpha() == 0) {
+        pv.setTool(idx);        if (idx == PixelView.BRUSH && pv.getBrushAlpha() == 0) {
             pv.setBrushAlpha(ALPHA_STEPS[4]);
             alphaBar.setProgress(4);
             alphaVal.setText(labelOf(ALPHA_STEPS[4]));
@@ -694,7 +781,7 @@ public class EditorActivity extends Activity {
             sw.setLayoutParams(lp);
             sw.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
-                    pv.setColor(c);
+                    useColor(c);
                     selectTool(PixelView.BRUSH);
                     if (holder[0] != null) holder[0].dismiss();
                 }
@@ -707,7 +794,7 @@ public class EditorActivity extends Activity {
                 if (holder[0] != null) holder[0].dismiss();
                 ColorWheel.show(EditorActivity.this, pv.getColor(), new ColorWheel.OnPick() {
                     public void onPick(int rgb) {
-                        pv.setColor(rgb);
+                        useColor(rgb);
                         selectTool(PixelView.BRUSH);
                     }
                 });

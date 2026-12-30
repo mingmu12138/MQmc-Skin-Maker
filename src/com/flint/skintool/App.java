@@ -25,9 +25,14 @@ public class App extends JFrame {
     private boolean locked;
     private boolean keepArt;
     private boolean dirty;
+    /** 皮肤里有手绘或外部导入的像素，重新生成 / 随机会整个覆盖，动手前先问一句 */
+    private boolean handDirty;
 
     private SkinCanvas canvas;
     private JPanel paramBox;
+    private JPanel paramsWrap;
+    private JPanel rail;
+    private Ui.Flat paramsToggle;
     private JLabel status;
     private Ui.Flat bRegen;
 
@@ -40,6 +45,7 @@ public class App extends JFrame {
             skin = SkinGen.build(recipe);
             locked = false;
         }
+        handDirty = locked;
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             public void windowClosing(WindowEvent e) {
@@ -53,6 +59,8 @@ public class App extends JFrame {
         setMinimumSize(new Dimension(860, 620));
         setLocationRelativeTo(null);
         refreshAll();
+        // 主路径是画板：开软件直接进像素编辑，参数面板收在右边
+        SwingUtilities.invokeLater(this::openEditor);
     }
 
     // ---------------------------------------------------------------- 布局
@@ -95,33 +103,34 @@ public class App extends JFrame {
         JScrollPane sp = new JScrollPane(paramBox,
                 ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        sp.setPreferredSize(new Dimension(332, 0));
         sp.getVerticalScrollBar().setUnitIncrement(18);
         sp.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.STROKE));
         sp.setBackground(Theme.PANEL);
-        root.add(sp, BorderLayout.EAST);
+
+        paramsWrap = new JPanel(new BorderLayout());
+        paramsWrap.setBackground(Theme.PANEL);
+        paramsWrap.add(sp, BorderLayout.CENTER);
+        paramsWrap.setVisible(false);
+
+        rail = new JPanel(new BorderLayout());
+        rail.setBackground(Theme.BG);
+        paramsToggle = new Ui.Flat("参数 ▸", false);
+        paramsToggle.setToolTipText("展开或收起起稿参数；画板和修改才是主要工作区");
+        paramsToggle.addActionListener(e -> toggleParams());
+        rail.add(paramsToggle, BorderLayout.NORTH);
+        rail.add(paramsWrap, BorderLayout.CENTER);
+        rail.setPreferredSize(new Dimension(74, 0));
+        root.add(rail, BorderLayout.EAST);
 
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.setBackground(Theme.BG);
         bottom.setBorder(new EmptyBorder(6, 12, 8, 12));
 
-        JPanel btns = new JPanel(new GridLayout(1, 6, 6, 0));
+        JPanel btns = new JPanel(new GridLayout(1, 4, 6, 0));
         btns.setOpaque(false);
 
-        bRegen = new Ui.Flat("重新生成", true);
-        bRegen.addActionListener(e -> {
-            rebuild();
-            setStatus("已按当前参数重新生成");
-        });
-        Ui.Flat bRand = new Ui.Flat("随机", false);
-        bRand.addActionListener(e -> {
-            if (locked) {
-                setStatus("参数已锁定 · 先点「重新生成」回到参数模式");
-                return;
-            }
-            randomize();
-        });
-        Ui.Flat bEdit = new Ui.Flat("像素编辑", false);
+        bRegen = null;
+        Ui.Flat bEdit = new Ui.Flat("像素编辑", true);
         bEdit.addActionListener(e -> openEditor());
         Ui.Flat bSave = new Ui.Flat("导出 PNG", false);
         bSave.addActionListener(e -> exportPng(false));
@@ -130,8 +139,6 @@ public class App extends JFrame {
         bBed.setToolTipText("国际版基岩：左侧贴图方向翻正、第一层补实，导入时按图里的体型选");
         Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
         bLoad.addActionListener(e -> importPng());
-        btns.add(bRegen);
-        btns.add(bRand);
         btns.add(bEdit);
         btns.add(bSave);
         btns.add(bBed);
@@ -158,6 +165,27 @@ public class App extends JFrame {
 
     private void rebuildParams() {
         paramBox.removeAll();
+
+        paramBox.add(Ui.section("起稿"));
+        JPanel genRow = new JPanel(new GridLayout(1, 2, 8, 0));
+        genRow.setOpaque(false);
+        genRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        genRow.setAlignmentX(0f);
+        bRegen = new Ui.Flat(locked ? "重新生成（已锁）" : "重新生成", locked);
+        bRegen.addActionListener(e -> {
+            if (!confirmOverwrite("重新生成")) return;
+            rebuild();
+            setStatus("已按当前参数重新生成");
+        });
+        Ui.Flat bRand = new Ui.Flat("随机", false);
+        bRand.addActionListener(e -> {
+            if (!confirmOverwrite("随机一套")) return;
+            randomize();
+        });
+        genRow.add(bRegen);
+        genRow.add(bRand);
+        paramBox.add(genRow);
+        paramBox.add(Ui.hint("<html>生成只是起点。参数决定大形，具体像素进「像素编辑」改。</html>"));
 
         paramBox.add(Ui.section("体型"));
         JPanel modelRow = new JPanel(new GridLayout(1, 2, 8, 0));
@@ -298,10 +326,7 @@ public class App extends JFrame {
                     "校园", "沙漠旅人", "侦探", "机甲驾驶员"};
             Ui.Flat b = new Ui.Flat(names[i], false);
             b.addActionListener(e -> {
-                if (locked) {
-                    setStatus("参数已锁定 · 先点「重新生成」回到参数模式");
-                    return;
-                }
+                if (!confirmOverwrite("套用预设")) return;
                 recipe.applyPreset(idx);
                 keepArt = true;
                 rebuild();
@@ -339,7 +364,6 @@ public class App extends JFrame {
 
         paramBox.add(Box.createVerticalStrut(6));
         paramBox.add(Ui.hint("<html>点参数即改即生效；导入的皮肤会锁住参数，<br>点「重新生成」才按参数重做。</html>"));
-
         setEnabledDeep(paramBox, !locked);
         paramBox.revalidate();
         paramBox.repaint();
@@ -374,7 +398,7 @@ public class App extends JFrame {
     private void onChange() {
         if (locked) {
             dirty = true;
-            setStatus("参数变了但画面没变 · 点「重新生成」按参数重做");
+            setStatus("参数变了但画面没变 · 在右侧「参数」里点「重新生成」");
         } else {
             rebuild();
         }
@@ -386,6 +410,7 @@ public class App extends JFrame {
         skin = SkinGen.build(recipe);
         locked = false;
         dirty = false;
+        handDirty = false;
         canvas.setSkin(skin, recipe.model);
         rebuildParams();
         updateState();
@@ -399,7 +424,7 @@ public class App extends JFrame {
         }
         if (status != null) {
             if (locked) {
-                status.setText("画面已锁住参数 · 点「重新生成」按参数重做");
+                status.setText("画面已锁住参数 · 到右侧「参数」里点「重新生成」才按参数重做");
                 status.setForeground(Theme.GREEN);
             } else {
                 status.setText(dirty ? "有改动还没生效" : "参数即改即生效");
@@ -419,11 +444,37 @@ public class App extends JFrame {
         setStatus("换了一套随机的");
     }
 
+    /** 皮肤里有手绘或导入的像素时，覆盖前问一句 */
+    private boolean confirmOverwrite(String what) {
+        if (!handDirty) return true;
+        int r = JOptionPane.showConfirmDialog(this,
+                "当前皮肤里有手绘或导入的像素，" + what + "会把它们整个覆盖。\n确定要" + what + "吗？",
+                what, JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (r != JOptionPane.OK_OPTION) {
+            setStatus("已取消 · 手绘内容没动");
+            return false;
+        }
+        return true;
+    }
+
+    private void toggleParams() {
+        boolean open = paramsWrap.isVisible();
+        paramsWrap.setVisible(!open);
+        paramsToggle.setSelected(!open);
+        paramsToggle.setText(open ? "参数 ▸" : "◂ 参数");
+        rail.setPreferredSize(new Dimension(open ? 74 : 332, 0));
+        revalidate();
+        repaint();
+        setStatus(open ? "参数已收起 · 画板才是主战场" : "参数面板已展开 · 改完记得收起来");
+    }
+
     private void openEditor() {
+        int[] before = skin.clone();
         PixelDialog d = new PixelDialog(this, skin, recipe.model);
         d.setVisible(true);
         if (d.ok) {
             skin = d.getPixels();
+            if (!java.util.Arrays.equals(before, skin)) handDirty = true;
             String m = d.getModel();
             if (m != null && !m.equals(recipe.model) && !locked) recipe.model = m;
             canvas.setModel(m);
@@ -433,7 +484,7 @@ public class App extends JFrame {
             rebuildParams();
             updateState();
             saveState();
-            setStatus("已保存改动 · 参数已锁定");
+            setStatus(handDirty ? "手绘已保存 · 参数已锁定，重新生成会覆盖，动手前会问你" : "已保存改动 · 参数已锁定");
         }
     }
 
@@ -483,6 +534,7 @@ public class App extends JFrame {
             recipe.model = m;
             locked = true;
             dirty = false;
+            handDirty = true;
             canvas.setSkin(skin, m);
             rebuildParams();
             updateState();

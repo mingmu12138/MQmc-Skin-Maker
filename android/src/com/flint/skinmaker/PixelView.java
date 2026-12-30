@@ -313,6 +313,36 @@ public class PixelView extends View {
         redoStack.clear();
     }
 
+    /** 右臂 / 右袖 / 右腿 / 右裤 复制到左边并水平翻转：手绘只画一边 */
+    public void mirrorSides() {
+        pushUndo();
+        int[] src = px.clone();
+        mirrorPair(src, 4, 6);
+        mirrorPair(src, 5, 7);
+        mirrorPair(src, 8, 10);
+        mirrorPair(src, 9, 11);
+        bmp.setPixels(px, 0, 64, 0, 0, 64, 64);
+        invalidate();
+        if (listener != null) listener.onEdited();
+    }
+
+    private void mirrorPair(int[] src, int from, int to) {
+        int[][] fs = PART_FACES[from], ft = PART_FACES[to];
+        int n = Math.min(fs.length, ft.length);
+        for (int i = 0; i < n; i++) {
+            int[] a = fs[i], b = ft[i];
+            int w = Math.min(a[2], b[2]), h = Math.min(a[3], b[3]);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    int sx = a[0] + w - 1 - x, sy = a[1] + y;
+                    int dx = b[0] + x, dy = b[1] + y;
+                    if (sx < 0 || sx > 63 || sy < 0 || sy > 63) continue;
+                    if (dx < 0 || dx > 63 || dy < 0 || dy > 63) continue;
+                    px[dy * 64 + dx] = src[sy * 64 + sx];
+                }
+        }
+    }
+
     private static int[] copyOf(int[] a) {
         int[] b = new int[a.length];
         System.arraycopy(a, 0, b, 0, a.length);

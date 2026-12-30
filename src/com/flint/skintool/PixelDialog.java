@@ -60,6 +60,11 @@ class PixelDialog extends JDialog {
     private Ui.Flat[] scopeChips;
     private Ui.Swatch curColor;
 
+    /** 最近用过的颜色，最多 12 个，新的排前面 */
+    private final int[] recent = new int[12];
+    private int recentN;
+    private JPanel recentRow;
+
     private final int[][][] faces = new int[PARTS][][];
 
     PixelDialog(Frame owner, int[] skin, String model) {
@@ -239,20 +244,19 @@ class PixelDialog extends JDialog {
             b.setFocusPainted(false);
             b.setPreferredSize(new Dimension(24, 24));
             b.setCursor(new Cursor(Cursor.HAND_CURSOR));
-            b.addActionListener(e -> {
-                color = c | 0xFF000000;
-                selectTool(BRUSH);
-                if (curColor != null) curColor.setColor(new Color(color, true));
-            });
+            b.addActionListener(e -> useColor(c));
             colors.add(b);
         }
         Ui.Flat more = new Ui.Flat("调色", false);
-        more.addActionListener(e -> Ui.pickColor(this, new Color(color, true), c -> {
-            color = c.getRGB() | 0xFF000000;
-            if (curColor != null) curColor.setColor(new Color(color, true));
-        }));
+        more.addActionListener(e -> Ui.pickColor(this, new Color(color, true), c -> useColor(c.getRGB())));
         colors.add(more);
         south.add(colors);
+
+        recentRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 2));
+        recentRow.setOpaque(false);
+        recentRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+        south.add(recentRow);
+        rebuildRecent();
 
         JPanel acts = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         acts.setOpaque(false);
@@ -273,6 +277,9 @@ class PixelDialog extends JDialog {
         });
         Ui.Flat bWear = new Ui.Flat("换衣服", false);
         bWear.addActionListener(e -> swapOutfit());
+        Ui.Flat bMirror = new Ui.Flat("镜像右侧", false);
+        bMirror.setToolTipText("把右臂 / 右袖 / 右腿 / 右裤复制到左边并水平翻转，双手双脚自动对称");
+        bMirror.addActionListener(e -> mirrorSides());
         Ui.Flat b3d = new Ui.Flat("3D 预览", false);
         b3d.addActionListener(e -> open3d());
         Ui.Flat bBody = new Ui.Flat("身材：" + ("alex".equals(model) ? "纤细" : "粗壮"), false);
@@ -284,10 +291,15 @@ class PixelDialog extends JDialog {
         });
         curColor = new Ui.Swatch(new Color(color, true));
         curColor.setPreferredSize(new Dimension(46, 24));
+        curColor.setOnChange(c -> {
+            color = c.getRGB() | 0xFF000000;
+            pushRecent(color);
+        });
 
         acts.add(bUndo);
         acts.add(bRedo);
         acts.add(bWear);
+        acts.add(bMirror);
         acts.add(b3d);
         acts.add(bBody);
         acts.add(curColor);
@@ -394,6 +406,83 @@ class PixelDialog extends JDialog {
         undo.add(px.clone());
         if (undo.size() > 24) undo.remove(0);
         redo.clear();
+    }
+
+    // ---------------------------------------------------------------- 颜色与镜像
+
+    /** 选中一个颜色：顺手记进「最近」，橡皮状态下切回画笔 */
+    void useColor(int c) {
+        color = c | 0xFF000000;
+        if (curColor != null) curColor.setColor(new Color(color, true));
+        pushRecent(color);
+        if (tool == ERASER) selectTool(BRUSH);
+    }
+
+    void pushRecent(int c) {
+        int at = -1;
+        for (int i = 0; i < recentN; i++) if (recent[i] == c) { at = i; break; }
+        if (at == 0) return;
+        if (at > 0) {
+            System.arraycopy(recent, 0, recent, 1, at);
+            recent[0] = c;
+        } else {
+            int m = Math.min(recentN, 11);
+            System.arraycopy(recent, 0, recent, 1, m);
+            recent[0] = c;
+            if (recentN < 12) recentN++;
+        }
+        rebuildRecent();
+    }
+
+    private void rebuildRecent() {
+        if (recentRow == null) return;
+        recentRow.removeAll();
+        JLabel tag = Ui.hint("最近");
+        recentRow.add(tag);
+        for (int i = 0; i < recentN; i++) {
+            final int c = recent[i];
+            JButton b = new JButton();
+            b.setBackground(new Color(c, true));
+            b.setOpaque(true);
+            b.setBorderPainted(false);
+            b.setFocusPainted(false);
+            b.setPreferredSize(new Dimension(22, 22));
+            b.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            b.addActionListener(e -> useColor(c));
+            recentRow.add(b);
+        }
+        if (recentN == 0) recentRow.add(Ui.hint("取过的颜色会排在这里"));
+        recentRow.revalidate();
+        recentRow.repaint();
+    }
+
+    /** 右臂右袖右腿右裤 复制到左边并水平翻转：手绘只画一边 */
+    private void mirrorSides() {
+        pushUndo();
+        mirrorPair(4, 6);
+        mirrorPair(5, 7);
+        mirrorPair(8, 10);
+        mirrorPair(9, 11);
+        refreshEdit();
+        info.setText("右侧已镜像到左侧 · 不想要就点撤销");
+    }
+
+    private void mirrorPair(int from, int to) {
+        int[][] fs = faces[from], ft = faces[to];
+        int n = Math.min(fs.length, ft.length);
+        int[] src = px.clone();
+        for (int i = 0; i < n; i++) {
+            int[] a = fs[i], b = ft[i];
+            int w = Math.min(a[2], b[2]), h = Math.min(a[3], b[3]);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    int sx = a[0] + w - 1 - x, sy = a[1] + y;
+                    int dx = b[0] + x, dy = b[1] + y;
+                    if (sx < 0 || sx > 63 || sy < 0 || sy > 63) continue;
+                    if (dx < 0 || dx > 63 || dy < 0 || dy > 63) continue;
+                    px[dy * 64 + dx] = src[sy * 64 + sx];
+                }
+        }
     }
 
     // ---------------------------------------------------------------- 换衣服
@@ -571,8 +660,7 @@ class PixelDialog extends JDialog {
                             return;
                         }
                         color = c | 0xFF000000;
-                        if (curColor != null) curColor.setColor(new Color(color, true));
-                        selectTool(BRUSH);
+                        useColor(color);
                         info.setText("取到颜色 #" + String.format("%06X", color & 0xFFFFFF));
                         return;
                     }
