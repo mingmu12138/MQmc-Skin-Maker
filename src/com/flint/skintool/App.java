@@ -129,7 +129,7 @@ public class App extends JFrame {
         bottom.setBackground(Theme.BG);
         bottom.setBorder(new EmptyBorder(6, 12, 8, 12));
 
-        JPanel btns = new JPanel(new GridLayout(1, 3, 6, 0));
+        JPanel btns = new JPanel(new GridLayout(1, 2, 8, 0));
         btns.setOpaque(false);
 
         bRegen = null;
@@ -138,14 +138,11 @@ public class App extends JFrame {
         Ui.Flat bBed = new Ui.Flat("导出基岩版", false);
         bBed.addActionListener(e -> exportPng(true));
         bBed.setToolTipText("国际版基岩：左侧贴图方向翻正、第一层补实，导入时按图里的体型选");
-        Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
-        bLoad.addActionListener(e -> importPng());
         btns.add(bSave);
         btns.add(bBed);
-        btns.add(bLoad);
         bottom.add(btns, BorderLayout.CENTER);
 
-        status = new JLabel("画板是主页面 · 参数在右边的「参数 ▸」里");
+        status = new JLabel("画板是主页面 · 导入在右上角 · 参数在右边的「参数 ▸」里");
         status.setForeground(Theme.DIM);
         status.setFont(Theme.ui(11));
         status.setBorder(new EmptyBorder(6, 2, 0, 0));
@@ -508,6 +505,7 @@ public class App extends JFrame {
         }
     }
 
+    /** 导入入口现由画板顶栏「导入皮肤」承担，这里保留整张导入的实现备用 */
     private void importPng() {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("选择 64×64 的皮肤图");
