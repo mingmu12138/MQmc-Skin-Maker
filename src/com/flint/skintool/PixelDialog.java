@@ -37,7 +37,7 @@ class PixelDialog extends JDialog {
     static final String[] GROUP_NOTES = {"头部 ＋ 头发／帽子", "上衣 ＋ 外套 ＋ 两只袖子",
             "裤子 ＋ 裤脚外层", "光胳膊，不含袖子"};
 
-    private final int[] px = new int[4096];
+    private int[] px;
     private final List<int[]> undo = new ArrayList<>();
     private final List<int[]> redo = new ArrayList<>();
 
@@ -59,6 +59,13 @@ class PixelDialog extends JDialog {
     private Ui.Flat[] toolChips;
     private Ui.Flat[] scopeChips;
     private Ui.Swatch curColor;
+    private Ui.Flat bodyBtn;
+
+    /** 嵌在主窗口当主页面用，没有「返回 / 完成」，画一笔就算数 */
+    private boolean embed;
+    private JComponent panel;
+    /** 每次落笔、换色、换身材、导入之后都通知外面一声 */
+    Runnable onEdit;
 
     /** 最近用过的颜色，最多 12 个，新的排前面 */
     private final int[] recent = new int[12];
@@ -68,22 +75,47 @@ class PixelDialog extends JDialog {
     private final int[][][] faces = new int[PARTS][][];
 
     PixelDialog(Frame owner, int[] skin, String model) {
-        super(owner, "像素编辑", true);
-        System.arraycopy(skin, 0, px, 0, 4096);
+        this(owner, skin, model, false);
+    }
+
+    /** embed = true 时画板直接嵌在主窗口里当场画，px 与调用方的 skin 是同一个数组 */
+    PixelDialog(Frame owner, int[] skin, String model, boolean embed) {
+        super(owner, "像素编辑", false);
+        this.embed = embed;
+        this.px = embed ? skin : skin.clone();
         this.model = model == null ? "steve" : model;
         for (int k = 0; k < PART_IDS.length; k++) faces[k] = facesOf(PART_IDS[k]);
         faces[EMPTY_PART] = EMPTY_BLOCKS;
-        setContentPane(build());
-        setSize(1060, 880);
-        setMinimumSize(new Dimension(900, 760));
-        setLocationRelativeTo(owner);
-        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        addWindowListener(new WindowAdapter() {
-            public void windowClosing(WindowEvent e) {
-                ok = false;
-                dispose();
-            }
-        });
+        panel = build();
+        if (!embed) {
+            setContentPane(panel);
+            setSize(1060, 880);
+            setMinimumSize(new Dimension(900, 760));
+            setLocationRelativeTo(owner);
+            setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+            addWindowListener(new WindowAdapter() {
+                public void windowClosing(WindowEvent e) {
+                    ok = false;
+                    dispose();
+                }
+            });
+        }
+    }
+
+    JComponent content() {
+        return panel;
+    }
+
+    /** 外面换了整张图（重新生成 / 导入），画板跟着换 */
+    void reload(int[] src, String m) {
+        System.arraycopy(src, 0, px, 0, 4096);
+        model = m == null ? detectModel(px) : m;
+        for (int k = 0; k < 12; k++) faces[k] = facesOf(PART_IDS[k]);
+        if (bodyBtn != null)
+            bodyBtn.setText("身材：" + ("alex".equals(model) ? "纤细" : "粗壮"));
+        undo.clear();
+        redo.clear();
+        refreshEdit();
     }
 
     int[] getPixels() {
@@ -113,24 +145,28 @@ class PixelDialog extends JDialog {
         JPanel top = new JPanel(new BorderLayout());
         top.setBackground(Theme.BG);
         top.setBorder(new EmptyBorder(8, 12, 4, 12));
-        JLabel title = new JLabel("像素编辑 · 64 × 64");
+        JLabel title = new JLabel(embed ? "画板 · 64 × 64 · 画一笔就算数" : "像素编辑 · 64 × 64");
         title.setForeground(Theme.TEXT);
         title.setFont(Theme.bold(16));
         top.add(title, BorderLayout.WEST);
-        JPanel tb = new JPanel(new GridLayout(1, 2, 8, 0));
+        JPanel tb = new JPanel(new GridLayout(1, embed ? 1 : 3, 8, 0));
         tb.setOpaque(false);
         Ui.Flat back = new Ui.Flat("返回（不保存）", false);
         back.addActionListener(e -> {
             ok = false;
             dispose();
         });
+        Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
+        bLoad.setToolTipText("把一张 64×64 的现成皮肤整张载进画板，直接接着改");
+        bLoad.addActionListener(e -> loadSkinFile());
         Ui.Flat done = new Ui.Flat("完成", true);
         done.addActionListener(e -> {
             ok = true;
             dispose();
         });
-        tb.add(back);
-        tb.add(done);
+        if (!embed) tb.add(back);
+        tb.add(bLoad);
+        if (!embed) tb.add(done);
         top.add(tb, BorderLayout.EAST);
         root.add(top, BorderLayout.NORTH);
 
@@ -283,6 +319,7 @@ class PixelDialog extends JDialog {
         Ui.Flat b3d = new Ui.Flat("3D 预览", false);
         b3d.addActionListener(e -> open3d());
         Ui.Flat bBody = new Ui.Flat("身材：" + ("alex".equals(model) ? "纤细" : "粗壮"), false);
+        bodyBtn = bBody;
         bBody.addActionListener(e -> {
             model = "alex".equals(model) ? "steve" : "alex";
             bBody.setText("身材：" + ("alex".equals(model) ? "纤细" : "粗壮"));
@@ -400,6 +437,7 @@ class PixelDialog extends JDialog {
     void refreshEdit() {
         mini.setSkin(px, model);
         pc.repaint();
+        if (onEdit != null) onEdit.run();
     }
 
     void pushUndo() {
@@ -486,6 +524,40 @@ class PixelDialog extends JDialog {
     }
 
     // ---------------------------------------------------------------- 换衣服
+
+    /** 把一张现成皮肤整张载进画板，接着改，不用退出画板再去主窗导入 */
+    private void loadSkinFile() {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("选一张 64×64 的皮肤，整张载进画板");
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        BufferedImage img;
+        try {
+            img = ImageIO.read(fc.getSelectedFile());
+        } catch (Exception e) {
+            img = null;
+        }
+        if (img == null) {
+            JOptionPane.showMessageDialog(this, "这张图读不出来");
+            return;
+        }
+        if (img.getWidth() != 64 || img.getHeight() != 64) {
+            JOptionPane.showMessageDialog(this, "需要 64×64 的皮肤图，这张是 "
+                    + img.getWidth() + "×" + img.getHeight());
+            return;
+        }
+        int[] src = new int[4096];
+        img.getRGB(0, 0, 64, 64, src, 0, 64);
+        undo.clear();
+        redo.clear();
+        System.arraycopy(src, 0, px, 0, 4096);
+        model = detectModel(px);
+        for (int k = 0; k < 12; k++) faces[k] = facesOf(PART_IDS[k]);
+        if (bodyBtn != null)
+            bodyBtn.setText("身材：" + ("alex".equals(model) ? "纤细" : "粗壮"));
+        refreshEdit();
+        info.setText(embed ? "已载入外部皮肤 · 直接接着画"
+                : "已载入外部皮肤 · 点「完成」才生效，点「返回（不保存）」还是原来那张");
+    }
 
     private void swapOutfit() {
         JFileChooser fc = new JFileChooser();
@@ -591,7 +663,9 @@ class PixelDialog extends JDialog {
     // ---------------------------------------------------------------- 3D
 
     private void open3d() {
-        JDialog d = new JDialog(this, "3D 预览", true);
+        Window w = SwingUtilities.getWindowAncestor(pc);
+        if (w == null) w = this;
+        JDialog d = new JDialog(w, "3D 预览", Dialog.ModalityType.APPLICATION_MODAL);
         d.getContentPane().setBackground(Theme.BG);
         d.setLayout(new BorderLayout());
         SkinCanvas sc = new SkinCanvas();
@@ -623,7 +697,7 @@ class PixelDialog extends JDialog {
         bar.add(tip);
         d.add(bar, BorderLayout.SOUTH);
         d.setSize(620, 760);
-        d.setLocationRelativeTo(this);
+        d.setLocationRelativeTo(w);
         d.setVisible(true);
         mini.setSkin(px, model);
     }

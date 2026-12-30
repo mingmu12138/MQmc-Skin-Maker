@@ -88,19 +88,24 @@ public class MainActivity extends Activity {
         viewModel = prefs.getString("viewModel", recipe.model);
         setContentView(buildUi());
         for (Runnable r : refreshers) r.run();
-        if (loadSkin() && locked) {
+        // 画板是主页面，参数是副页面：从画板过来时带着当前皮肤
+        int[] inPx = getIntent().getIntArrayExtra("skin");
+        String inM = getIntent().getStringExtra("model");
+        if (inM != null && inM.length() > 0 && !inM.equals(viewModel))
+            setViewModel(inM, false);
+        boolean restored = false;
+        if (inPx != null && inPx.length == 4096) {
+            skin = inPx;
+            locked = true;
+            restored = true;
+        } else if (loadSkin() && locked) {
+            restored = true;
+        }
+        if (restored) {
             preview.setSkin(skin, viewModel);
             updateHint();
         } else {
             rebuild();
-        }
-        // 主路径是画板：进来直接开像素编辑，返回才看到预览与参数
-        if (b == null) {
-            getWindow().getDecorView().postDelayed(new Runnable() {
-                public void run() {
-                    openEditor();
-                }
-            }, 350);
         }
     }
 
@@ -192,10 +197,10 @@ public class MainActivity extends Activity {
                 }, "随机一套");
             }
         });
-        TextView bEdit = btn("像素编辑");
+        TextView bEdit = btn("回到画板");
         bEdit.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                openEditor();
+                backToBoard();
             }
         });
         TextView bSave = btn("导出");
@@ -1022,12 +1027,27 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------ 画板
-    void openEditor() {
+    /** 参数只是副页面：把当前皮肤带回画板，接着画或导出 */
+    void backToBoard() {
         if (skin == null) skin = SkinGen.build(recipe);
-        Intent it = new Intent(this, EditorActivity.class);
-        it.putExtra("skin", skin);
-        it.putExtra("model", viewModel);
-        startActivityForResult(it, REQ_EDIT);
+        Intent back = new Intent();
+        back.putExtra("skin", skin);
+        back.putExtra("model", viewModel);
+        setResult(RESULT_OK, back);
+        if (!isTaskRoot()) {
+            finish();
+            return;
+        }
+        Intent go = new Intent(this, EditorActivity.class);
+        go.putExtra("skin", skin);
+        go.putExtra("model", viewModel);
+        startActivity(go);
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        backToBoard();
     }
 
     /** 真机上万一崩了，把堆栈写进 files/crash.txt，方便定位 */

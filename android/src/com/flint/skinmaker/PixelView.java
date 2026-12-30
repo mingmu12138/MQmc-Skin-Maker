@@ -375,6 +375,12 @@ public class PixelView extends View {
         return !undoStack.isEmpty();
     }
 
+    /** 整张换了图之后清掉撤销记录，免得撤销把旧图又盖回来 */
+    public void clearHistory() {
+        undoStack.clear();
+        redoStack.clear();
+    }
+
     public boolean canRedo() {
         return !redoStack.isEmpty();
     }

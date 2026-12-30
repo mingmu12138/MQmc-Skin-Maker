@@ -24,6 +24,12 @@ public class EditorActivity extends Activity {
     static final int C_DIM = 0xFF8A939E;
     static final int C_ACCENT = 0xFF4A9EFF;
     static final int REQ_SRC = 21;
+    /** 整张导入一张现成皮肤 */
+    static final int REQ_IMPORT = 22;
+    /** 参数副页面 */
+    static final int REQ_PARAM = 23;
+    static final int REQ_PERM = 24;
+    boolean pendingBedrock;
     int[] donor;
 
     /** 换装分组：按“衣服”而不是按 UV 块分，小白只需要认四样东西 */
@@ -65,6 +71,8 @@ public class EditorActivity extends Activity {
         super.onCreate(b);
         int[] px = getIntent().getIntArrayExtra("skin");
         String m = getIntent().getStringExtra("model");
+        if (px == null || px.length != 4096) px = SkinStore.load(this);
+        if (m == null || m.length() == 0) m = SkinStore.loadModel(this, "steve");
         if (m != null && m.length() > 0) model = m;
         if (px == null || px.length != 4096) px = SkinGen.build(Recipe.defaultRecipe());
 
@@ -77,33 +85,28 @@ public class EditorActivity extends Activity {
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         TextView tv = new TextView(this);
-        tv.setText("像素编辑 · 64 × 64");
+        tv.setText("画板 · 64 × 64");
         tv.setTextSize(15);
         tv.setTextColor(0xFFEAF2FF);
         top.addView(tv, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView bCancel = btn("返回");
-        bCancel.setOnClickListener(new View.OnClickListener() {
+        TextView bParam = btn("参数");
+        bParam.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                setResult(RESULT_CANCELED);
-                finish();
+                openParams();
             }
         });
-        TextView bDone = btn("完成");
-        bDone.setOnClickListener(new View.OnClickListener() {
+        TextView bImport = btn("导入");
+        bImport.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Intent it = new Intent();
-                it.putExtra("skin", pv.getPixels());
-                it.putExtra("model", model);
-                setResult(RESULT_OK, it);
-                finish();
+                pickImport();
             }
         });
         LinearLayout.LayoutParams lpt = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lpt.leftMargin = dp(6);
-        top.addView(bCancel, lpt);
-        top.addView(bDone, lpt);
+        top.addView(bParam, lpt);
+        top.addView(bImport, lpt);
         root.addView(top);
 
         info = new TextView(this);
@@ -371,6 +374,18 @@ public class EditorActivity extends Activity {
                 info.setText("右侧已镜像到左侧 · 不想要就点「撤销」");
             }
         });
+        TextView bExp = btn("导出");
+        bExp.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportPng(false);
+            }
+        });
+        TextView bBed = btn("基岩版");
+        bBed.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                exportPng(true);
+            }
+        });
         HorizontalScrollView hsB = new HorizontalScrollView(this);
         hsB.setHorizontalScrollBarEnabled(false);
         LinearLayout.LayoutParams lpb = new LinearLayout.LayoutParams(
@@ -382,6 +397,8 @@ public class EditorActivity extends Activity {
         br.addView(b3d, lpb);
         br.addView(bPaste, lpb);
         br.addView(bMirror, lpb);
+        br.addView(bExp, lpb);
+        br.addView(bBed, lpb);
         hsB.addView(br);
         root.addView(hsB, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -535,10 +552,145 @@ public class EditorActivity extends Activity {
         }
     }
 
+    /** 选一张现成皮肤整张载进画板，接着改，不用退出去回主页导入 */
+    void pickImport() {
+        Intent it = new Intent(Intent.ACTION_GET_CONTENT);
+        it.setType("image/*");
+        try {
+            startActivityForResult(Intent.createChooser(it, "选一张 64×64 皮肤"), REQ_IMPORT);
+        } catch (Exception e) {
+            toast("这台机器上没有可用的图片选择器");
+        }
+    }
+
+    /** 整张换成选中的那张皮肤 */
+    void loadImport(Intent data) {
+        try {
+            java.io.InputStream is = getContentResolver().openInputStream(data.getData());
+            Bitmap bmp = BitmapFactory.decodeStream(is);
+            is.close();
+            if (bmp == null) {
+                toast("这张图读不出来");
+                return;
+            }
+            if (bmp.getWidth() != 64 || bmp.getHeight() != 64) {
+                toast("需要 64×64 的皮肤图，这张是 "
+                        + bmp.getWidth() + "×" + bmp.getHeight());
+                return;
+            }
+            int[] src = new int[4096];
+            bmp.getPixels(src, 0, 64, 0, 0, 64, 64);
+            pv.setPixels(src);
+            pv.clearHistory();
+            model = MainActivity.detectModel(src);
+            if (mini != null) mini.setSkin(src, model);
+            info.setText("已载入外部皮肤 · 直接接着画，画完点「导出」");
+        } catch (Exception e) {
+            toast("导入失败：" + e.getMessage());
+        }
+    }
+
+    /** 参数是副页面：跳过去改，回来把新画面带回来 */
+    void openParams() {
+        Intent it = new Intent(this, MainActivity.class);
+        it.putExtra("skin", pv.getPixels());
+        it.putExtra("model", model);
+        startActivityForResult(it, REQ_PARAM);
+    }
+
+    /** 参数页改完回来，整张换成它给的 */
+    void restoreFromParams(Intent data) {
+        int[] s = data.getIntArrayExtra("skin");
+        String m = data.getStringExtra("model");
+        if (s != null && s.length == 4096) {
+            pv.setPixels(s);
+            pv.clearHistory();
+        }
+        if (m != null && m.length() > 0) model = m;
+        if (mini != null) mini.setSkin(pv.getPixels(), model);
+        info.setText("参数页已更新画面 · 接着画或点「导出」");
+    }
+
+    /** 直接存相册；bedrock 为 true 时走基岩版转换 */
+    void exportPng(boolean bedrock) {
+        int[] src = pv.getPixels().clone();
+        int[] out = bedrock
+                ? Bedrock.opaque(Bedrock.convert(src, "alex".equals(model)))
+                : src;
+        Bitmap bmp = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888);
+        bmp.setPixels(out, 0, 64, 0, 0, 64, 64);
+        String name = (bedrock ? "mcskin_bedrock_" : "mcskin_")
+                + System.currentTimeMillis() + ".png";
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, name);
+                cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png");
+                cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MCSkin");
+                android.net.Uri uri = getContentResolver().insert(
+                        android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) throw new RuntimeException("相册写入被拒绝");
+                java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, os);
+                os.close();
+                toast((bedrock ? "基岩版已保存 · 导入时选"
+                        + ("alex".equals(model) ? "纤细" : "粗壮") + "体型 · "
+                        : "已保存到相册 · ") + "Pictures/MCSkin/" + name);
+            } else {
+                if (checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    pendingBedrock = bedrock;
+                    requestPermissions(new String[]{
+                            android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_PERM);
+                    toast("给个存储权限才能存到相册");
+                    return;
+                }
+                java.io.File dir = new java.io.File(
+                        android.os.Environment.getExternalStoragePublicDirectory(
+                                android.os.Environment.DIRECTORY_PICTURES), "MCSkin");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File f = new java.io.File(dir, name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
+                fos.close();
+                toast(bedrock ? "基岩版已保存：" + f.getName()
+                        : "已保存 " + f.getAbsolutePath());
+            }
+        } catch (Exception ex) {
+            toast("保存失败：" + ex.getMessage());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] p, int[] res) {
+        super.onRequestPermissionsResult(req, p, res);
+        if (req != REQ_PERM) return;
+        if (res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            exportPng(pendingBedrock);
+        else
+            toast("没给权限，存不进相册");
+    }
+
+    /** 画板是主页面：退出或切走那一刻就把当前画面存住 */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (pv != null) SkinStore.save(this, pv.getPixels(), model, true);
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_SRC || res != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == REQ_PARAM) {
+            if (res == RESULT_OK && data != null) restoreFromParams(data);
+            return;
+        }
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        if (req == REQ_IMPORT) {
+            loadImport(data);
+            return;
+        }
+        if (req != REQ_SRC) return;
         try {
             java.io.InputStream is = getContentResolver().openInputStream(data.getData());
             Bitmap bmp = BitmapFactory.decodeStream(is);
@@ -755,7 +907,6 @@ public class EditorActivity extends Activity {
         }
         super.onBackPressed();
     }
-
     void openPalette() {
         final AlertDialog[] holder = new AlertDialog[1];
         ScrollView sv = new ScrollView(this);

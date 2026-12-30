@@ -29,6 +29,7 @@ public class App extends JFrame {
     private boolean handDirty;
 
     private SkinCanvas canvas;
+    private PixelDialog painter;
     private JPanel paramBox;
     private JPanel paramsWrap;
     private JPanel rail;
@@ -54,13 +55,14 @@ public class App extends JFrame {
                 System.exit(0);
             }
         });
+        // 画板就是主页面：直接嵌进主窗口，参数面板收在右边当副页面
+        painter = new PixelDialog(this, skin, recipe.model, true);
+        painter.onEdit = this::onPainterEdit;
         setContentPane(buildUi());
         setSize(1080, 760);
         setMinimumSize(new Dimension(860, 620));
         setLocationRelativeTo(null);
         refreshAll();
-        // 主路径是画板：开软件直接进像素编辑，参数面板收在右边
-        SwingUtilities.invokeLater(this::openEditor);
     }
 
     // ---------------------------------------------------------------- 布局
@@ -78,7 +80,7 @@ public class App extends JFrame {
         head.add(title, BorderLayout.WEST);
         JPanel headRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         headRight.setOpaque(false);
-        JLabel sub = new JLabel("拖动旋转 · 滚轮缩放 · 双击回正");
+        JLabel sub = new JLabel("点一下上色 · 拖动画线 · 右键取色");
         sub.setForeground(Theme.DIM);
         sub.setFont(Theme.ui(11));
         headRight.add(sub);
@@ -89,10 +91,11 @@ public class App extends JFrame {
         root.add(head, BorderLayout.NORTH);
 
         canvas = new SkinCanvas();
+        canvas.setSkin(skin, recipe.model);
         JPanel center = new JPanel(new BorderLayout());
         center.setBackground(Theme.BG);
         center.setBorder(new EmptyBorder(0, 10, 0, 6));
-        center.add(canvas, BorderLayout.CENTER);
+        center.add(painter.content(), BorderLayout.CENTER);
         root.add(center, BorderLayout.CENTER);
 
         paramBox = new JPanel();
@@ -126,26 +129,23 @@ public class App extends JFrame {
         bottom.setBackground(Theme.BG);
         bottom.setBorder(new EmptyBorder(6, 12, 8, 12));
 
-        JPanel btns = new JPanel(new GridLayout(1, 4, 6, 0));
+        JPanel btns = new JPanel(new GridLayout(1, 3, 6, 0));
         btns.setOpaque(false);
 
         bRegen = null;
-        Ui.Flat bEdit = new Ui.Flat("像素编辑", true);
-        bEdit.addActionListener(e -> openEditor());
-        Ui.Flat bSave = new Ui.Flat("导出 PNG", false);
+        Ui.Flat bSave = new Ui.Flat("导出 PNG（Java 版）", true);
         bSave.addActionListener(e -> exportPng(false));
-        Ui.Flat bBed = new Ui.Flat("基岩版", false);
+        Ui.Flat bBed = new Ui.Flat("导出基岩版", false);
         bBed.addActionListener(e -> exportPng(true));
         bBed.setToolTipText("国际版基岩：左侧贴图方向翻正、第一层补实，导入时按图里的体型选");
         Ui.Flat bLoad = new Ui.Flat("导入皮肤", false);
         bLoad.addActionListener(e -> importPng());
-        btns.add(bEdit);
         btns.add(bSave);
         btns.add(bBed);
         btns.add(bLoad);
         bottom.add(btns, BorderLayout.CENTER);
 
-        status = new JLabel("参数即改即生效");
+        status = new JLabel("画板是主页面 · 参数在右边的「参数 ▸」里");
         status.setForeground(Theme.DIM);
         status.setFont(Theme.ui(11));
         status.setBorder(new EmptyBorder(6, 2, 0, 0));
@@ -412,9 +412,25 @@ public class App extends JFrame {
         dirty = false;
         handDirty = false;
         canvas.setSkin(skin, recipe.model);
+        if (painter != null) painter.reload(skin, recipe.model);
         rebuildParams();
         updateState();
         saveState();
+    }
+
+    /** 画板里落了一笔：马上算数，不再需要「完成」那一步 */
+    private void onPainterEdit() {
+        if (painter == null) return;
+        String m = painter.getModel();
+        if (m != null && !m.equals(recipe.model)) {
+            recipe.model = m;
+            rebuildParams();
+        }
+        canvas.setSkin(skin, m);
+        handDirty = true;
+        locked = true;
+        dirty = false;
+        updateState();
     }
 
     private void updateState() {
@@ -468,26 +484,6 @@ public class App extends JFrame {
         setStatus(open ? "参数已收起 · 画板才是主战场" : "参数面板已展开 · 改完记得收起来");
     }
 
-    private void openEditor() {
-        int[] before = skin.clone();
-        PixelDialog d = new PixelDialog(this, skin, recipe.model);
-        d.setVisible(true);
-        if (d.ok) {
-            skin = d.getPixels();
-            if (!java.util.Arrays.equals(before, skin)) handDirty = true;
-            String m = d.getModel();
-            if (m != null && !m.equals(recipe.model) && !locked) recipe.model = m;
-            canvas.setModel(m);
-            locked = true;
-            dirty = false;
-            canvas.setSkin(skin, m);
-            rebuildParams();
-            updateState();
-            saveState();
-            setStatus(handDirty ? "手绘已保存 · 参数已锁定，重新生成会覆盖，动手前会问你" : "已保存改动 · 参数已锁定");
-        }
-    }
-
     /** 导出 64×64 PNG；bedrock 为 true 时走基岩版转换 */
     private void exportPng(boolean bedrock) {
         JFileChooser fc = new JFileChooser();
@@ -536,6 +532,7 @@ public class App extends JFrame {
             dirty = false;
             handDirty = true;
             canvas.setSkin(skin, m);
+            if (painter != null) painter.reload(skin, m);
             rebuildParams();
             updateState();
             saveState();
