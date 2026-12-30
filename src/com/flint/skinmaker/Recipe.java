@@ -22,6 +22,10 @@ public class Recipe {
     public boolean outer = true;
     /** ≥0 时直接用 Art 里的手绘贴图，不走参数生成 */
     public int handPreset = -1;
+    /** Fresh Moves 眼型：0=不用（走 eyeStyle），1..6 对应 FreshEyes.SIZE 的 1×1…2×3 */
+    public int eyeFresh = 0;
+    /** Fresh Moves 眼位：0 下 / 1 中下 / 2 中上 / 3 上 */
+    public int eyeFreshPos = 0;
 
     public Recipe copy() {
         Recipe r = new Recipe();
@@ -43,6 +47,8 @@ public class Recipe {
         r.hatColor = hatColor;
         r.outer = outer;
         r.handPreset = handPreset;
+        r.eyeFresh = eyeFresh;
+        r.eyeFreshPos = eyeFreshPos;
         return r;
     }
 
@@ -52,7 +58,7 @@ public class Recipe {
                 + eyeStyle + "|" + eyeColor + "|" + faceExtra + "|" + topStyle + "|"
                 + topColor + "|" + accent + "|" + pantsStyle + "|" + pantsColor + "|"
                 + shoeStyle + "|" + shoeColor + "|" + hat + "|" + hatColor
-                + "|" + (outer ? "1" : "0");
+                + "|" + (outer ? "1" : "0") + "|" + eyeFresh + "|" + eyeFreshPos;
         long h = 1125899906842597L;
         for (int i = 0; i < s.length(); i++) h = 31 * h + s.charAt(i);
         return h;

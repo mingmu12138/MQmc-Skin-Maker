@@ -20,6 +20,8 @@ public final class Art {
         int skin, hair, hair2, shirt, shirt2, pants, shoe, accent, eye;
         int hairRows;
         int[] bang;
+        /** Fresh Moves 眼型，0 表示沿用固定五官；否则按教程摆眼睛并补眼睑行 */
+        int eyeW, eyeH, eyePos;
     }
 
     static Cfg cfg(int skin, int hair, int hair2, int shirt, int shirt2, int pants, int shoe,
@@ -222,19 +224,25 @@ public final class Art {
         int brow = mix(sh(c.hair, 0.86f), c.skin, 0.55f);
         int deep = sh(c.eye, 0.70f);
 
-        front.put(1, 4, brow); front.put(2, 4, brow);
-        front.put(5, 4, brow); front.put(6, 4, brow);
+        if (c.eyeW > 0) {
+            // Fresh Moves：眼睛位置改由眼型 + 眼位决定，眼睛正上方留一行眼睑
+            FreshEyes.apply(px, front.u, front.v, c.eyeW, c.eyeH, c.eyePos,
+                    0xFFFFFF, c.eye, mix(c.skin, 0xFFFFFF, 0.14f), brow, c.skin, 0);
+        } else {
+            front.put(1, 4, brow); front.put(2, 4, brow);
+            front.put(5, 4, brow); front.put(6, 4, brow);
 
-        front.put(1, 5, 0xFFFFFF); front.put(2, 5, c.eye);
-        front.put(5, 5, c.eye); front.put(6, 5, 0xFFFFFF);
+            front.put(1, 5, 0xFFFFFF); front.put(2, 5, c.eye);
+            front.put(5, 5, c.eye); front.put(6, 5, 0xFFFFFF);
 
-        front.put(3, 6, dark(c.skin)); front.put(4, 6, dark(c.skin));
+            front.put(3, 6, dark(c.skin)); front.put(4, 6, dark(c.skin));
 
-        front.put(1, 7, mix(c.skin, 0xE08A7A, 0.32f));
-        front.put(6, 7, mix(c.skin, 0xE08A7A, 0.32f));
-        front.put(3, 7, mix(sh(c.skin, 0.88f), 0xB05A55, 0.5f));
-        front.put(4, 7, mix(sh(c.skin, 0.88f), 0xB05A55, 0.5f));
-        front.put(0, 7, dark(c.skin)); front.put(7, 7, dark(c.skin));
+            front.put(1, 7, mix(c.skin, 0xE08A7A, 0.32f));
+            front.put(6, 7, mix(c.skin, 0xE08A7A, 0.32f));
+            front.put(3, 7, mix(sh(c.skin, 0.88f), 0xB05A55, 0.5f));
+            front.put(4, 7, mix(sh(c.skin, 0.88f), 0xB05A55, 0.5f));
+            front.put(0, 7, dark(c.skin)); front.put(7, 7, dark(c.skin));
+        }
     }
 
     // ------------------------------------------------------------ 躯干

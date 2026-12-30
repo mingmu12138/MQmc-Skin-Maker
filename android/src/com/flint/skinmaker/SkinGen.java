@@ -395,6 +395,15 @@ public final class SkinGen {
         // 眼窝阴影
         for (int i : new int[]{1, 2, 5, 6}) put(x + i, y + 3, shade(skin, 0.88f));
 
+        boolean fresh = r.eyeFresh > 0 && r.eyeFresh <= FreshEyes.SIZE.length;
+        if (fresh) {
+            // Fresh Moves：眼型 + 眼位整体重排，眼睛正上方留一行眼睑，眨眼动画才不会出双影
+            int[] sz = FreshEyes.SIZE[r.eyeFresh - 1];
+            FreshEyes.apply(img, x, y, sz[0], sz[1], r.eyeFreshPos,
+                    white, pupil, mix(skin, 0xFFFFFFFF, 0.14f), brow, skin, 0xFF000000);
+            return;
+        }
+
         if ("sleepy".equals(style)) {
             for (int i : new int[]{1, 2, 5, 6}) put(x + i, y + 4, pupil);
         } else if ("big".equals(style)) {

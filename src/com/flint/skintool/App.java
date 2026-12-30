@@ -1,6 +1,7 @@
 package com.flint.skintool;
 
 import com.flint.skinmaker.Bedrock;
+import com.flint.skinmaker.FreshEyes;
 import com.flint.skinmaker.Recipe;
 import com.flint.skinmaker.ImageRecipe;
 import com.flint.skinmaker.SkinGen;
@@ -208,6 +209,18 @@ public class App extends JFrame {
         })));
         paramBox.add(Ui.row("眼色", swatch(recipe.eyeColor, c -> {
             recipe.eyeColor = c.getRGB();
+            onChange();
+        })));
+        String[] freshN = {"不用", "1×1", "1×2", "1×3", "2×1", "2×2", "2×3"};
+        String[] freshV = {"0", "1", "2", "3", "4", "5", "6"};
+        paramBox.add(Ui.row("Fresh眼", cycle(freshN, freshV, String.valueOf(recipe.eyeFresh), v -> {
+            recipe.eyeFresh = Integer.parseInt(v);
+            onChange();
+        })));
+        String[] posN = FreshEyes.POS_NAMES;
+        String[] posV = {"0", "1", "2", "3"};
+        paramBox.add(Ui.row("眼位", cycle(posN, posV, String.valueOf(recipe.eyeFreshPos), v -> {
+            recipe.eyeFreshPos = Integer.parseInt(v);
             onChange();
         })));
         paramBox.add(Ui.row("脸饰", cycle(faceN, faceV, recipe.faceExtra, v -> {
@@ -510,6 +523,8 @@ public class App extends JFrame {
             p.setProperty("hat", recipe.hat);
             p.setProperty("hatColor", Integer.toHexString(recipe.hatColor));
             p.setProperty("outer", recipe.outer ? "1" : "0");
+            p.setProperty("eyeFresh", String.valueOf(recipe.eyeFresh));
+            p.setProperty("eyeFreshPos", String.valueOf(recipe.eyeFreshPos));
             p.setProperty("locked", locked ? "1" : "0");
             if (skin != null) {
                 BufferedImage img = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
@@ -548,6 +563,8 @@ public class App extends JFrame {
             recipe.hat = p.getProperty("hat", recipe.hat);
             recipe.hatColor = (int) Long.parseLong(p.getProperty("hatColor", "2b2119"), 16);
             recipe.outer = "1".equals(p.getProperty("outer", "1"));
+            recipe.eyeFresh = Integer.parseInt(p.getProperty("eyeFresh", "0"));
+            recipe.eyeFreshPos = Integer.parseInt(p.getProperty("eyeFreshPos", "0"));
             locked = "1".equals(p.getProperty("locked", "0"));
             String b64 = p.getProperty("skin");
             if (b64 != null) {

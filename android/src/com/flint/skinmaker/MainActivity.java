@@ -319,6 +319,24 @@ public class MainActivity extends Activity {
                 recipe.eyeColor = v;
             }
         });
+        addStrRow("Fresh眼", FRESH_EYES, new StrVal() {
+            public String get() {
+                return String.valueOf(recipe.eyeFresh);
+            }
+
+            public void set(String v) {
+                recipe.eyeFresh = Integer.parseInt(v);
+            }
+        });
+        addStrRow("眼位", FRESH_POS, new StrVal() {
+            public String get() {
+                return String.valueOf(recipe.eyeFreshPos);
+            }
+
+            public void set(String v) {
+                recipe.eyeFreshPos = Integer.parseInt(v);
+            }
+        });
         addStrRow("脸饰", Recipe.FACE_EXTRAS, new StrVal() {
             public String get() {
                 return recipe.faceExtra;
@@ -461,6 +479,14 @@ public class MainActivity extends Activity {
             box.addView(c, lp);
         }
     }
+
+    /** Fresh Moves 眼型：0 = 不用，1..6 对应 FreshEyes.SIZE */
+    static final String[][] FRESH_EYES = {
+            {"不用", "0"}, {"1×1", "1"}, {"1×2", "2"}, {"1×3", "3"},
+            {"2×1", "4"}, {"2×2", "5"}, {"2×3", "6"}};
+
+    static final String[][] FRESH_POS = {
+            {"下", "0"}, {"中下", "1"}, {"中上", "2"}, {"上", "3"}};
 
     void addStrRow(String label, String[][] table, final StrVal val) {
         LinearLayout row = rowWithLabel(label);
@@ -752,6 +778,8 @@ public class MainActivity extends Activity {
         e.putString("eyeStyle", recipe.eyeStyle);
         e.putInt("eyeColor", recipe.eyeColor);
         e.putString("faceExtra", recipe.faceExtra);
+        e.putInt("eyeFresh", recipe.eyeFresh);
+        e.putInt("eyeFreshPos", recipe.eyeFreshPos);
         e.putString("topStyle", recipe.topStyle);
         e.putInt("topColor", recipe.topColor);
         e.putInt("accent", recipe.accent);
@@ -774,6 +802,8 @@ public class MainActivity extends Activity {
         recipe.eyeStyle = prefs.getString("eyeStyle", d.eyeStyle);
         recipe.eyeColor = prefs.getInt("eyeColor", d.eyeColor);
         recipe.faceExtra = prefs.getString("faceExtra", d.faceExtra);
+        recipe.eyeFresh = prefs.getInt("eyeFresh", d.eyeFresh);
+        recipe.eyeFreshPos = prefs.getInt("eyeFreshPos", d.eyeFreshPos);
         recipe.topStyle = prefs.getString("topStyle", d.topStyle);
         recipe.topColor = prefs.getInt("topColor", d.topColor);
         recipe.accent = prefs.getInt("accent", d.accent);
