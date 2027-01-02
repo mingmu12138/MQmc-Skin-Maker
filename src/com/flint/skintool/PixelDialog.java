@@ -15,7 +15,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 像素编辑窗口：64×64 逐格画，可只改某一块，可换衣服 */
+/** 像素编辑窗口：64×64 逐格画，可只改某一块，可把别人那块叠上来 */
 class PixelDialog extends JDialog {
 
     static final int BRUSH = 0, FILL = 1, ERASER = 2, PICK = 3;
@@ -33,7 +33,7 @@ class PixelDialog extends JDialog {
     static final int EMPTY_PART = 12;
 
     static final int[][] GROUPS = {{0, 1}, {2, 3, 4, 5, 6, 7}, {8, 9, 10, 11}, {4, 5, 6, 7}};
-    static final String[] GROUP_NAMES = {"换头", "换上衣", "换裤子", "换胳膊"};
+    static final String[] GROUP_NAMES = {"头", "上衣", "裤子", "胳膊"};
     static final String[] GROUP_NOTES = {"头部 ＋ 头发／帽子", "上衣 ＋ 外套 ＋ 两只袖子",
             "裤子 ＋ 裤脚外层", "光胳膊，不含袖子"};
 
@@ -315,7 +315,8 @@ class PixelDialog extends JDialog {
             System.arraycopy(redo.remove(redo.size() - 1), 0, px, 0, 4096);
             refreshEdit();
         });
-        Ui.Flat bWear = new Ui.Flat("换衣服", false);
+        Ui.Flat bWear = new Ui.Flat("叠加", false);
+        bWear.setToolTipText("把另一张皮肤的一块叠上来（换头／换上衣／换裤子／换胳膊），只盖有颜色的像素");
         bWear.addActionListener(e -> swapOutfit());
         Ui.Flat bMirror = new Ui.Flat("镜像右侧", false);
         bMirror.setToolTipText("把右臂 / 右袖 / 右腿 / 右裤复制到左边并水平翻转，双手双脚自动对称");
@@ -565,7 +566,7 @@ class PixelDialog extends JDialog {
 
     private void swapOutfit() {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("选一张 64×64 的皮肤当衣服来源");
+        fc.setDialogTitle("选一张 64×64 的皮肤当叠加来源");
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         BufferedImage img;
         try {
@@ -573,8 +574,14 @@ class PixelDialog extends JDialog {
         } catch (Exception e) {
             img = null;
         }
-        if (img == null || img.getWidth() != 64 || img.getHeight() != 64) {
-            JOptionPane.showMessageDialog(this, "需要一张 64×64 的皮肤图");
+        if (img == null) {
+            JOptionPane.showMessageDialog(this, "这张图读不出来：支持 PNG / JPG / WEBP，"
+                    + "要是从网盘存的图，先另存成 PNG 再试");
+            return;
+        }
+        if (img.getWidth() != 64 || img.getHeight() != 64) {
+            JOptionPane.showMessageDialog(this, "需要 64×64 的皮肤图，这张是 "
+                    + img.getWidth() + "×" + img.getHeight());
             return;
         }
         int[] donor = new int[4096];
@@ -595,12 +602,13 @@ class PixelDialog extends JDialog {
         JPanel mid = new JPanel();
         mid.setLayout(new BoxLayout(mid, BoxLayout.Y_AXIS));
         mid.setOpaque(false);
-        JLabel l1 = Ui.hint("换哪一块？");
-        mid.add(l1);
+        mid.add(Ui.hint("只盖来源里有颜色的像素，它透明的地方保留你原来的画"));
+        mid.add(Box.createVerticalStrut(6));
+        mid.add(Ui.hint("叠哪一块？"));
         ButtonGroup g1 = new ButtonGroup();
         JRadioButton[] rb = new JRadioButton[4];
         for (int i = 0; i < 4; i++) {
-            rb[i] = new JRadioButton(GROUP_NAMES[i] + "  （" + GROUP_NOTES[i] + "）");
+            rb[i] = new JRadioButton("叠" + GROUP_NAMES[i] + "  （" + GROUP_NOTES[i] + "）");
             rb[i].setOpaque(false);
             rb[i].setForeground(Theme.TEXT);
             rb[i].setFont(Theme.ui(12));
@@ -627,8 +635,8 @@ class PixelDialog extends JDialog {
         lay[0].setSelected(true);
         box.add(mid, BorderLayout.CENTER);
 
-        Object[] opts = {"换上", "取消"};
-        int r = JOptionPane.showOptionDialog(this, box, "换衣服",
+        Object[] opts = {"叠上", "取消"};
+        int r = JOptionPane.showOptionDialog(this, box, "叠加",
                 JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, null, opts, opts[0]);
         if (r != 0) return;
 
@@ -636,6 +644,22 @@ class PixelDialog extends JDialog {
         for (int i = 0; i < 4; i++) if (rb[i].isSelected()) group = i;
         int layerMode = 0;
         for (int i = 0; i < 3; i++) if (lay[i].isSelected()) layerMode = i;
+
+        // 先数一下来源在这些部位上有多少有颜色的格子，一处都没有就直接告诉你，不动你的图
+        int willWrite = 0;
+        for (int k : GROUPS[group]) {
+            boolean over = (k % 2 == 1);
+            if (layerMode == 1 && over) continue;
+            if (layerMode == 2 && !over) continue;
+            for (int[] rr : faces[k])
+                for (int y = Math.max(0, rr[1]); y < Math.min(64, rr[1] + rr[3]); y++)
+                    for (int x = Math.max(0, rr[0]); x < Math.min(64, rr[0] + rr[2]); x++)
+                        if (((donor[y * 64 + x] >>> 24) & 255) != 0) willWrite++;
+        }
+        if (willWrite == 0) {
+            info.setText("这块在来源里是空的 · 没动你的图");
+            return;
+        }
 
         pushUndo();
         int copied = 0;
@@ -645,23 +669,19 @@ class PixelDialog extends JDialog {
             if (layerMode == 2 && !over) continue;
             int[][] f = faces[k];
             for (int[] rr : f) {
-                boolean any = false;
                 for (int y = rr[1]; y < rr[1] + rr[3]; y++)
                     for (int x = rr[0]; x < rr[0] + rr[2]; x++)
                         if (x >= 0 && x < 64 && y >= 0 && y < 64) {
+                            if (((donor[y * 64 + x] >>> 24) & 255) == 0) continue;
                             px[y * 64 + x] = donor[y * 64 + x];
-                            if (((donor[y * 64 + x] >>> 24) & 255) != 0) any = true;
+                            copied++;
                         }
-                if (any) copied++;
             }
         }
         refreshEdit();
-        if (copied == 0)
-            info.setText("这层在来源皮肤里是空的 · 没动你的图");
-        else
-            info.setText("已换上：" + GROUP_NAMES[group]
-                    + (layerMode == 0 ? "（两层）" : layerMode == 1 ? "（第一层）" : "（第二层）")
-                    + " · 不想要就点撤销");
+        info.setText("已叠上：" + GROUP_NAMES[group]
+                + (layerMode == 0 ? "（两层）" : layerMode == 1 ? "（第一层）" : "（第二层）")
+                + " · " + copied + " 格 · 不想要就点撤销");
     }
 
     // ---------------------------------------------------------------- 3D

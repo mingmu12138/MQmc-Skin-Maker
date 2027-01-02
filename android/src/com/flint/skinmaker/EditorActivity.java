@@ -39,7 +39,7 @@ public class EditorActivity extends Activity {
             {8, 9, 10, 11},            // 裤子：两条腿 + 裤脚外层
             {4, 5, 6, 7}               // 胳膊：光胳膊（不含袖子）
     };
-    static final String[] GROUP_NAMES = {"换头", "换上衣", "换裤子", "换胳膊"};
+    static final String[] GROUP_NAMES = {"头", "上衣", "裤子", "胳膊"};
     static final String[] GROUP_NOTES = {"头部 ＋ 头发／帽子",
             "上衣 ＋ 外套 ＋ 两只袖子", "裤子 ＋ 裤脚外层", "光胳膊，不含袖子"};
     /** 0 = 两层一起，1 = 只搬第一层，2 = 只搬第二层（比如只穿别人的外套） */
@@ -361,7 +361,7 @@ public class EditorActivity extends Activity {
                 show3d(true);
             }
         });
-        TextView bPaste = btn("换衣服");
+        TextView bPaste = btn("叠加");
         bPaste.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 pickDonor();
@@ -756,7 +756,7 @@ public class EditorActivity extends Activity {
             bg.setStroke(dp(1), 0xFF3A424E);
             card.setBackground(bg);
             TextView t1 = new TextView(this);
-            t1.setText(GROUP_NAMES[g]);
+            t1.setText("叠" + GROUP_NAMES[g]);
             t1.setTextSize(16);
             t1.setTextColor(0xFFEAF2FF);
             t1.setGravity(Gravity.CENTER);
@@ -781,7 +781,8 @@ public class EditorActivity extends Activity {
         }
 
         TextView modeTip = new TextView(this);
-        modeTip.setText("皮肤是两层的：第一层是身体和衣服本体，第二层是外套／袖子／裤脚／头发。默认两层一起换。");
+        modeTip.setText("只盖来源里有颜色的像素，它透明的地方保留你原来的画。\n"
+                + "皮肤是两层的：第一层是身体和衣服本体，第二层是外套／袖子／裤脚／头发。默认两层一起叠。");
         modeTip.setTextSize(10);
         modeTip.setTextColor(C_DIM);
         modeTip.setPadding(0, dp(10), 0, dp(4));
@@ -824,7 +825,7 @@ public class EditorActivity extends Activity {
         }
 
         holder[0] = new AlertDialog.Builder(this)
-                .setTitle("换哪一样")
+                .setTitle("叠哪一块")
                 .setView(wrap)
                 .setNegativeButton("取消", null)
                 .create();
@@ -846,16 +847,19 @@ public class EditorActivity extends Activity {
             for (int i = 0; i < 6; i++) rects[n++] = f[i];
         }
         if (n == 0) {
-            toast("这一层在" + GROUP_NAMES[g].replace("换", "") + "里没有内容");
+            toast("这一层在「" + GROUP_NAMES[g] + "」里没有内容");
             return;
         }
-        pv.pasteRect(donor, rects, n);
+        if (pv.pasteRect(donor, rects, n) == 0) {
+            toast("这一块在来源里是空的 · 没动你的图");
+            return;
+        }
         pv.focusPart(GROUPS[g][0]);
         if (mini != null) mini.setSkin(pv.getPixels(), model);
-        info.setText("已换上：" + GROUP_NAMES[g].replace("换", "")
+        info.setText("已叠上：" + GROUP_NAMES[g]
                 + (layerMode == 0 ? "（两层）" : layerMode == 1 ? "（第一层）" : "（第二层）")
                 + " · 不想要就点「撤销」");
-        toast("已换上：" + GROUP_NAMES[g].replace("换", ""));
+        toast("已叠上：" + GROUP_NAMES[g]);
     }
 
     /** 清掉某范围内所有部件（含内层外层） */
@@ -867,10 +871,9 @@ public class EditorActivity extends Activity {
             int[][] f = PixelView.PART_FACES[k];
             for (int i = 0; i < 6; i++) all[n++] = f[i];
         }
-        int[] zero = new int[4096];
         int[][] rects = new int[n][];
         for (int i = 0; i < n; i++) rects[i] = all[i];
-        pv.pasteRect(zero, rects, n);
+        pv.clearRects(rects, n);
         if (mini != null) mini.setSkin(pv.getPixels(), model);
         info.setText("已清空，撤销可反悔");
     }

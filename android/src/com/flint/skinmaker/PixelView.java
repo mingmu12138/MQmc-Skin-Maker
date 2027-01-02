@@ -215,14 +215,41 @@ public class PixelView extends View {
         return px;
     }
 
-    /** 把 src 里若干矩形区域整块搬进来（用于跨皮肤贴部件） */
-    public void pasteRect(int[] src, int[][] rects, int count) {
+    /** 把 src 里若干矩形区域中有颜色的像素叠上来（用于跨皮肤叠部件、叠披肩）：来源透明处保留原画 */
+    public int pasteRect(int[] src, int[][] rects, int count) {
+        int n = 0;
+        for (int i = 0; i < count; i++) {
+            int[] r = rects[i];
+            for (int y = r[1]; y < r[1] + r[3]; y++)
+                for (int x = r[0]; x < r[0] + r[2]; x++) {
+                    int idx = y * 64 + x;
+                    if (((src[idx] >>> 24) & 255) != 0) n++;
+                }
+        }
+        if (n == 0) return 0;
+        pushUndo();
+        for (int i = 0; i < count; i++) {
+            int[] r = rects[i];
+            for (int y = r[1]; y < r[1] + r[3]; y++)
+                for (int x = r[0]; x < r[0] + r[2]; x++) {
+                    int idx = y * 64 + x;
+                    if (((src[idx] >>> 24) & 255) != 0) px[idx] = src[idx];
+                }
+        }
+        bmp.setPixels(px, 0, 64, 0, 0, 64, 64);
+        invalidate();
+        if (listener != null) listener.onEdited();
+        return n;
+    }
+
+    /** 把若干矩形区域清成透明（脱掉这一块） */
+    public void clearRects(int[][] rects, int count) {
         pushUndo();
         for (int i = 0; i < count; i++) {
             int[] r = rects[i];
             for (int y = r[1]; y < r[1] + r[3]; y++)
                 for (int x = r[0]; x < r[0] + r[2]; x++)
-                    px[y * 64 + x] = src[y * 64 + x];
+                    px[y * 64 + x] = 0;
         }
         bmp.setPixels(px, 0, 64, 0, 0, 64, 64);
         invalidate();

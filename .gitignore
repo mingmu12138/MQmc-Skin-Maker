@@ -1,6 +1,7 @@
 build/
 dist/
 *.jar
+!libs/*.jar
 *.class
 
 *.zip
